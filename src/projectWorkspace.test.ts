@@ -65,6 +65,12 @@ it('remaps every reference while preserving positions, views, counts and key bin
   expect(mapped.intake).toEqual(saved.intake);
 });
 
+it('keeps the All images filter distinct from a legacy folder ID named all', () => {
+  const saved = workspace();
+  const mapped = remapProjectWorkspace({ ...saved, browser: { ...saved.browser, stash: 'all' } }, new Map([['all', 'restored-folder']]), new Map());
+  expect(mapped.browser.stash).toBe('all');
+});
+
 it('bounds imported preferences and discards foreign references and arbitrary storage keys', () => {
   const saved = workspace();
   const parsed = parseProjectWorkspace({ ...saved,
@@ -82,6 +88,14 @@ it('bounds imported preferences and discards foreign references and arbitrary st
   expect(parsed.intake).toEqual({ random: 24, related: 1, seen: false });
   restoreProjectWorkspace('new', parsed); expect(localStorage.getItem('secret')).toBeNull();
   expect([...Object.keys(localStorage)].every(key => key.endsWith(':new') || /:new:(random|related)$/.test(key))).toBe(true);
+});
+
+it('discards stale folder bindings before resolving shortcut conflicts', () => {
+  const saved = workspace();
+  const restored = parseProjectWorkspace({ ...saved, review: { ...saved.review,
+    shortcuts: { 'folder:deleted': 'h', 'folder:child': 'h', staging: 's' },
+  } }, folderIds, imageIds)!;
+  expect(restored.review.shortcuts).toEqual({ 'folder:child': 'h', staging: 's' });
 });
 
 it('restores a file into new records and rewrites its workspace to the new IDs', async () => {

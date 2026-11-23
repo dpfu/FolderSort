@@ -75,7 +75,7 @@ export default function LibraryApp() {
   const { run, undoRecent, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
     library, operations, history, boardSaves, setSelected, refresh, setError, setMessage });
 
-  const { pendingImport, setPendingImport, ingest, beginImport, drop, importZip, importFolder, exportSorted, exportBackup } = useProjectTransfers({
+  const { cancelDiscovery, pendingImport, setPendingImport, ingest, beginImport, drop, importZip, importFolder, exportSorted, exportBackup } = useProjectTransfers({
     library, session, run, operations, refresh, setError, setMessage });
 
   const openView = () => {
@@ -121,12 +121,15 @@ export default function LibraryApp() {
     return createStash([image.id], parentId, name, point);
   };
 
-  const create = async (name: string) => run('Creating project…', async () => {
-    const project = await createProject(name || 'Untitled project');
-    resetViews(); setSelected(undefined); setPendingImport(null);
-    selectProject(project.id); await refresh(project.id);
-    setMessage('Project created.');
-  });
+  const create = async (name: string) => {
+    cancelDiscovery();
+    return run('Creating project…', async () => {
+      const project = await createProject(name || 'Untitled project');
+      resetViews(); setSelected(undefined); setPendingImport(null);
+      selectProject(project.id); await refresh(project.id);
+      setMessage('Project created.');
+    });
+  };
 
   const renameActiveProject = () => {
     if (!active) return;
@@ -192,7 +195,7 @@ export default function LibraryApp() {
     <MenuBar light label="Project menu bar" leading={<div className="library-brand" title="Folder Sort"><FolderOpen aria-hidden="true" /></div>}
       context={<select aria-label="Project" value={activeId || ''} disabled={busy || boardSaves > 0 || !projects.length} onChange={(event) => {
             const id = event.target.value;
-            selectProject(id); setSelected(undefined); resetViews(); setPendingImport(null); setError(''); setMessage('');
+            cancelDiscovery(); selectProject(id); setSelected(undefined); resetViews(); setPendingImport(null); setError(''); setMessage('');
             void setActiveProjectId(id).catch((cause) => setError(String(cause)));
           }}>
             {!projects.length ? <option value="">No projects yet</option> : null}

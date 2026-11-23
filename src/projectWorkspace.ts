@@ -38,8 +38,10 @@ export function parseProjectWorkspace(value: unknown, folderIds: ReadonlySet<str
   const order = readBrowserOrder('', readValue(value.order));
   order.ids = order.ids.filter(id => imageIds.has(id));
   const sidebar = readFolderSidebar('', readValue(value.sidebar)); sidebar.expanded = folders(sidebar.expanded);
-  const review = readImageReviewPreferences('', readValue(value.review)); review.expanded = folders(review.expanded);
-  review.shortcuts = Object.fromEntries(Object.entries(review.shortcuts).filter(([id]) => id === 'staging' || id.startsWith('folder:') && folderIds.has(id.slice(7))));
+  // Ignore deleted/foreign destinations before de-duplicating keys, so a stale
+  // binding cannot consume a key that belongs to a retained folder.
+  const review = readImageReviewPreferences('', readValue(value.review), id => id === 'staging' || id.startsWith('folder:') && folderIds.has(id.slice(7)));
+  review.expanded = folders(review.expanded);
   const intake = value.intake as Record<string, unknown>;
   const count = (value: unknown, max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.max(1, Math.min(max, Math.floor(value))) : 3;
   return { version: 1, board, view, browser, order, sidebar, review,
@@ -66,7 +68,7 @@ export function remapProjectWorkspace(value: ProjectWorkspace, folderIds: Readon
   return { ...value,
     board: { ...value.board, anchors: folderRecord(value.board.anchors), expanded: folders(value.board.expanded) },
     view: { active: value.view.active ? folderIds.get(value.view.active) || null : null, cameras: folderRecord(value.view.cameras, true) },
-    browser: { ...value.browser, stash: folderIds.get(value.browser.stash) || 'all' },
+    browser: { ...value.browser, stash: value.browser.stash === 'all' ? 'all' : folderIds.get(value.browser.stash) || 'all' },
     order: { ...value.order, ids: value.order.ids.flatMap(id => imageIds.has(id) ? [imageIds.get(id)!] : []) },
     sidebar: { ...value.sidebar, expanded: folders(value.sidebar.expanded) },
     review: { ...value.review, expanded: folders(value.review.expanded), shortcuts },

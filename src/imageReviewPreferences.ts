@@ -11,14 +11,14 @@ export function reviewKey(value: unknown): string | undefined {
 }
 const storageKey = (projectId: string) => `folder-sort-image-review:${projectId}`;
 const initial = (): ImageReviewPreferences => ({ open: true, nextAfterMove: false, expanded: [], shortcuts: {} });
-export function readImageReviewPreferences(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)): ImageReviewPreferences {
+export function readImageReviewPreferences(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key), available?: (destination: string) => boolean): ImageReviewPreferences {
   try {
     const value = JSON.parse(read(storageKey(projectId)) || 'null');
     if (!value || typeof value !== 'object') return initial();
     const shortcuts: Record<string, string> = {}, used = new Set<string>();
     for (const [destination, saved] of Object.entries(value.shortcuts || {})) {
       const key = reviewKey(saved);
-      if (key && (destination === 'staging' || destination.startsWith('folder:')) && !used.has(key)) { shortcuts[destination] = key; used.add(key); }
+      if (key && (destination === 'staging' || destination.startsWith('folder:')) && (!available || available(destination)) && !used.has(key)) { shortcuts[destination] = key; used.add(key); }
     }
     return { open: value.open !== false, nextAfterMove: value.nextAfterMove === true,
       expanded: Array.isArray(value.expanded) ? [...new Set<string>(value.expanded.filter((id: unknown): id is string => typeof id === 'string'))] : [], shortcuts };
