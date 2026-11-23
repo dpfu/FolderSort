@@ -347,7 +347,7 @@ test('duplicate folder imports leave stashes untouched; mixed repeats create onl
     await expect(page.getByRole('button', { name: 'Open folder New', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show imported images', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Export project', exact: true }).click();
-    const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+    const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
     const zip = await JSZip.loadAsync(await fs.readFile((await (await download).path())!));
     expect(await zip.file('Manual sorting/Old.svg')!.async('string')).toBe(svg('Old'));
     expect(await zip.file('Manual sorting/Unused.svg')!.async('string')).toBe(svg('Unused'));

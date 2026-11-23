@@ -68,7 +68,7 @@ test('bulk removal and browser drop return images to waiting; Undo, reload and e
   await page.getByRole('button', { name: 'Open folder Reference', exact: true }).click(); await idle(page);
   await board(page).locator('.card').first().click(); await expect(page.getByRole('button', { name: 'Remove from staging', exact: true })).toHaveCount(0);
   await navigateOverview(page); await idle(page);
-  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   const originals = Object.keys(zip.files).filter(path => path.endsWith('.svg'));
   expect(originals).toHaveLength(8); expect(originals.filter(path => path.startsWith('_Unsorted/'))).toHaveLength(4);

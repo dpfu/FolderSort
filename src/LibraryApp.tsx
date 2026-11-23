@@ -217,7 +217,7 @@ export default function LibraryApp() {
 
     <input ref={fileInput} className="library-hidden-input" type="file" accept="image/*" multiple onChange={(event) => { beginImport([...event.target.files || []].map((file) => ({ file, path: file.name }))); event.target.value = ''; }} />
     <input ref={folderInput} className="library-hidden-input" type="file" multiple onChange={(event) => { beginImport([...event.target.files || []].map((file) => ({ file, path: file.webkitRelativePath || file.name }))); event.target.value = ''; }} />
-    <input ref={importZipInput} className="library-hidden-input" type="file" accept=".zip,application/zip" onChange={(event) => { void importZip(event.target.files?.[0]); event.target.value = ''; }} />
+    <input ref={importZipInput} data-testid="project-file-input" className="library-hidden-input" type="file" accept=".sortboard,.zip,application/zip,application/x-sortboard" onChange={(event) => { void importZip(event.target.files?.[0]); event.target.value = ''; }} />
     <input ref={importFolderInput} className="library-hidden-input" type="file" multiple onChange={(event) => { void importFolder([...event.target.files || []]); event.target.value = ''; }} />
     {pendingImport ? <Modal className="library-import-overlay" label="Choose starting folders" onClose={() => setPendingImport(null)}>
       <div className="library-import-dialog"><div className="library-import-dialog__icon"><FolderInput size={26} /></div><h2>Import subfolders</h2>

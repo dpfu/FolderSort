@@ -64,7 +64,7 @@ test('a batch can become a folder; browser intake never takes assigned images an
   await browser(page).getByRole('button', { name: 'Add to staging', exact: true }).click(); await idle(page);
   await expect(board(page).locator('.card')).toHaveCount(4); const images = await records(page);
   expect(images.filter(image => image.categoryId)).toHaveLength(4); expect(images.filter(image => image.rootOnBoard === false)).toHaveLength(4);
-  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!)); expect(Object.keys(zip.files).filter(path => path.endsWith('.svg'))).toHaveLength(12);
   await backToProject(page); await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click(); await expect(starter(page)).toHaveCount(0);
 });

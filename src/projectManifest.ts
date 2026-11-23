@@ -2,6 +2,7 @@ import type { LibraryCategory, LibraryImage, ProjectSettingsData } from './image
 import { cleanRelativePath, cleanCategoryName } from './imageStore';
 import { isVisualAnalysis } from './imageAnalysis';
 import { isContentAnalysis } from './contentSimilarity';
+import { parseProjectWorkspace, type ProjectWorkspace } from './projectWorkspace';
 
 export type BackupV2 = {
   format: 'folder-sort-project';
@@ -10,14 +11,17 @@ export type BackupV2 = {
   settings: ProjectSettingsData;
   categories: Array<Omit<LibraryCategory, 'projectId'>>;
   images: Array<Omit<LibraryImage, 'projectId'> & { file: string }>;
+  workspace?: ProjectWorkspace;
 };
 
-type ParsedBackup = Pick<BackupV2, 'name' | 'settings' | 'categories' | 'images'>;
+type ParsedBackup = Pick<BackupV2, 'name' | 'settings' | 'categories' | 'images' | 'workspace'>;
 
 export function parseBackup(raw: string): ParsedBackup {
-  const value: unknown = JSON.parse(raw);
+  let value: unknown;
+  try { value = JSON.parse(raw); }
+  catch { throw new Error('This project file contains invalid project data. Try the original file or another backup.'); }
   if (!value || typeof value !== 'object') throw new Error('Invalid project manifest');
-  const backup = value as { format?: unknown; version?: unknown; name?: unknown; images?: unknown; categories?: unknown; settings?: unknown };
+  const backup = value as { format?: unknown; version?: unknown; name?: unknown; images?: unknown; categories?: unknown; settings?: unknown; workspace?: unknown };
   if ((backup.format !== 'folder-sort-project' && backup.format !== 'sortboard-image-library') ||
       (backup.version !== 1 && backup.version !== 2) ||
       typeof backup.name !== 'string' || !backup.name.trim() || !Array.isArray(backup.images)) {
@@ -84,10 +88,12 @@ export function parseBackup(raw: string): ParsedBackup {
     }
     ids.add(image.id);
   }
+  const workspace = parseProjectWorkspace(backup.workspace, categoryIds, ids);
   return {
     name: backup.name,
     settings: { clipEnabled },
     categories: (categories as BackupV2['categories']).map(({ id, name, createdAt, layoutInitialized, unnamed, namingPrompted }) => ({ id, name, createdAt, ...(layoutInitialized === undefined ? {} : { layoutInitialized }), ...(unnamed === undefined ? {} : { unnamed }), ...(namingPrompted === undefined ? {} : { namingPrompted }) })),
     images: images.map((image) => ({ ...image, categoryId: backup.version === 2 ? image.categoryId || null : null })),
+    ...(workspace ? { workspace } : {}),
   };
 }

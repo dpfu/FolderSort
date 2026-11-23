@@ -1,5 +1,6 @@
 import { contextKey, useContextMenu, type ContextTrigger } from './ContextMenu';
 import * as React from 'react';
+import { onWorkspaceCapture } from './projectWorkspaceEvents';
 import { PointerSession } from './pointerSession';
 import { browserContext, browserSession, BrowserRangeSelection, BrowserScroll, persistedBrowserView } from './browserSession';
 import { createPortal } from 'react-dom';
@@ -115,13 +116,15 @@ export default function ImageBrowser(props: Props) {
   const visibleImages = [...focused, ...[...visible].map(index => rest[index])];
   useThumbnails(props.thumbnails, visibleImages.map(image => image.id), !view.collapsed, false);
 
+  const snapshotView = useStableCallback(() => persistedBrowserView(context, scrollState.last));
   const saveView = useStableCallback(() => {
-    try { localStorage.setItem(`folder-sort-browser:${props.projectId}`, JSON.stringify(persistedBrowserView(context, scrollState.last))); } catch { /* Browsing works without localStorage. */ }
+    try { localStorage.setItem(`folder-sort-browser:${props.projectId}`, JSON.stringify(snapshotView())); } catch { /* Browsing works without localStorage. */ }
   });
   React.useEffect(saveView, [view, saveView]);
   React.useEffect(() => {
+    const stopCapture = onWorkspaceCapture(props.projectId, 'browser', () => snapshotView());
     window.addEventListener('pagehide', saveView);
-    return () => { window.removeEventListener('pagehide', saveView); saveView(); };
+    return () => { stopCapture(); window.removeEventListener('pagehide', saveView); saveView(); };
   }, [saveView]);
   React.useLayoutEffect(() => props.onPanel({ width: view.width, collapsed: view.collapsed, expanded }), [view.width, view.collapsed, expanded, props.onPanel]);
   React.useEffect(() => { if (view.stash !== 'all' && !props.categories.some(stash => stash.id === view.stash)) setView(current => ({ ...current, stash: 'all' })); }, [props.categories, view.stash]);

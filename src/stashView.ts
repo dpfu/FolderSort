@@ -21,10 +21,10 @@ export function revealBoardItem(item: { x: number; y: number; width: number; hei
 }
 
 /** Browser preferences may be stale or malformed; they must never break sorting. */
-export function readStashView(projectId: string): StashView {
+export function readStashView(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)): StashView {
   const fallback: StashView = { active: null, cameras: {} };
   try {
-    const saved = JSON.parse(localStorage.getItem(`folder-sort-stash-view:${projectId}`) || 'null');
+    const saved = JSON.parse(read(`folder-sort-stash-view:${projectId}`) || 'null');
     if (!saved || typeof saved !== 'object') return fallback;
     const cameras: Record<string, StashCamera> = {};
     if (saved.cameras && typeof saved.cameras === 'object' && !Array.isArray(saved.cameras)) {

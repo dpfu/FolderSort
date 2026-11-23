@@ -1,3 +1,4 @@
+import { saveProject } from './menuBar';
 import { acceptSuggestionPreview } from './menuBar';
 import { showImageBrowser } from './menuBar';
 import { mockClipInference } from './clipFixtures';
@@ -24,7 +25,7 @@ async function readPng(page: Page, buffer: Buffer, points: Array<{ x: number; y:
 
 async function sortedExport(page: Page, format: 'ZIP' | 'folder' = 'ZIP') {
   await openWorkspaceExport(page);
-  await page.getByRole('button', { name: `Export sorted ${format}` }).click();
+  await page.getByRole('button', { name: format === 'ZIP' ? 'Export images (ZIP)' : 'Export images to folder' }).click();
 }
 
 async function stableCard(card: Locator) {
@@ -186,11 +187,11 @@ test('CLIP starts automatically, is cached in backups, and shared by pile and bo
   expect(new Set((await savedImages(page)).map(image => image.categoryId)).size).toBe(1);
   await backToProject(page);
   const download = page.waitForEvent('download');
-  await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();
+  await openProjectActions(page); await saveProject(page);
   const backup = await download;
   const manifest = JSON.parse(await (await JSZip.loadAsync(await fs.readFile(await backup.path()))).file('project.json')!.async('string'));
   expect(manifest.images.every((image: { clip: { model: string; vector: string } }) => image.clip.model === CLIP_CACHE_KEY && image.clip.vector.length === 2732)).toBe(true);
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles(await backup.path());
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles(await backup.path());
   await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Open sorting workspace' }).click();
@@ -199,7 +200,8 @@ test('CLIP starts automatically, is cached in backups, and shared by pile and bo
   await expect(index).toContainText('CLIP 4 / 4 indexed');
   await page.getByRole('button', { name: 'Close project settings' }).click();
 
-  await page.getByRole('button', { name: 'Open folder References', exact: true }).click();
+  // Project files retain the folder that was open at save time.
+  await expect(page.locator('[data-current-location]')).toHaveText('References');
   await openBoardTools(page);
   await expect(page.getByRole('button', { name: /^(Move matches here|Add matches|Find similar)$/ })).toBeDisabled();
   await expect(board.locator('.card--sort')).toHaveCount(4);
@@ -277,13 +279,13 @@ test('orders the pile with cached local perceptual hashes and preserves metadata
   expect(await page.evaluate(() => (window as unknown as { analysisCounts: { analyze: number } }).analysisCounts.analyze)).toBe(4);
   await backToProject(page);
   const download = page.waitForEvent('download');
-  await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();
+  await openProjectActions(page); await saveProject(page);
   const backup = await download;
   const zip = await JSZip.loadAsync(await fs.readFile(await backup.path()));
   const manifest = JSON.parse(await zip.file('project.json')!.async('string'));
   expect(manifest.images.find((image: { path: string }) => image.path === 'z-variant.png').fileModifiedAt).toBe(100);
   expect(manifest.images.find((image: { path: string }) => image.path === 'z-variant.png').visual.width).toBe(640);
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles(await backup.path());
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles(await backup.path());
   await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Open sorting workspace' }).click();
@@ -419,14 +421,14 @@ test('adds an image, survives immediate reload, and imports its ZIP backup', asy
   await closeProjectImage(page);
 
   const downloadPromise = page.waitForEvent('download');
-  await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();
+  await openProjectActions(page); await saveProject(page);
   const exported = await downloadPromise;
-  expect(exported.suggestedFilename()).toBe('Synthetic-study.zip');
+  expect(exported.suggestedFilename()).toBe('Synthetic-study.sortboard');
   const currentZip = await JSZip.loadAsync(await fs.readFile(await exported.path()));
   expect(JSON.parse(await currentZip.file('project.json')!.async('string')).format).toBe('folder-sort-project');
   await page.locator('.library-project-management summary').click();
-  await page.getByRole('button', { name: 'Import project ZIP' }).click();
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles(await exported.path());
+  await page.getByRole('button', { name: 'Open project', exact: true }).click();
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles(await exported.path());
   await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Explore project images' })).toBeVisible();
   await expect(page.getByRole('option', { name: 'Synthetic study' })).toHaveCount(2);
@@ -438,7 +440,7 @@ test('adds an image, survives immediate reload, and imports its ZIP backup', asy
   delete olderManifest.categories;
   for (const image of olderManifest.images) delete image.categoryId;
   olderZip.file('project.json', JSON.stringify(olderManifest));
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles({
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles({
     name: 'older-library.zip', mimeType: 'application/zip', buffer: await olderZip.generateAsync({ type: 'nodebuffer' }),
   });
   await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
@@ -508,7 +510,7 @@ test('adds a folder with relative paths and restores a project directory', async
     await closeProjectImage(page);
 
     const downloadPromise = page.waitForEvent('download');
-    await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();
+    await openProjectActions(page); await saveProject(page);
     const zipDownload = await downloadPromise;
     const zip = await JSZip.loadAsync(await fs.readFile(await zipDownload.path()));
     const backup = path.join(root, 'project-backup');
@@ -643,8 +645,8 @@ test('writes a folder backup with originals and a manifest', async ({ page }) =>
   await expect(page.getByRole('status').filter({ hasText: '1 image added' })).toBeVisible();
   await expect(page.getByRole('main', { name: 'Sorting workspace' })).toBeVisible();
   await backToProject(page);
-  await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (folder)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Project backup saved' })).toBeVisible();
+  await page.locator('.project-management > summary').click(); await page.getByRole('button', { name: 'Save project to folder', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Project folder saved' })).toBeVisible();
   const writes = await page.evaluate(() => (window as unknown as { libraryTestWrites: Array<{ path: string; bytes: number }> }).libraryTestWrites);
   expect(writes).toHaveLength(2);
   expect(writes[0].path).toMatch(/^Directory-study-.*\/images\/.*\/sample\.png$/);
@@ -744,14 +746,14 @@ test('seeds nested categories, revises an assignment, and exports sorted origina
     await expect(page.getByRole('button', { name: 'Open folder topic/Reviewed', exact: true })).toBeVisible();
 
     const backupDownload = page.waitForEvent('download');
-    await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();
+    await openProjectActions(page); await saveProject(page);
     const backup = await backupDownload;
     const legacyZip = await JSZip.loadAsync(await fs.readFile(await backup.path()));
     const legacyManifest = JSON.parse(await legacyZip.file('project.json')!.async('string'));
     legacyManifest.format = 'sortboard-image-library';
     legacyManifest.categories = legacyManifest.categories.filter((item: { name: string }) => item.name !== 'topic');
     legacyZip.file('project.json', JSON.stringify(legacyManifest));
-    await page.locator('input[accept=".zip,application/zip"]').setInputFiles({
+    await page.locator('input[data-testid="project-file-input"]').setInputFiles({
       name: 'legacy-project.zip', mimeType: 'application/zip', buffer: await legacyZip.generateAsync({ type: 'nodebuffer' }),
     });
     await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
@@ -813,10 +815,10 @@ test('repositions a folder image from the browser and restores the folder layout
   await expect(board.locator('.card')).toHaveCount(1);
   await expect(board.getByRole('group',{name:'Card: two.png'})).toBeVisible();
   await backToProject(page);
-  const download=page.waitForEvent('download');await openProjectActions(page); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();const backup=await download;
+  const download=page.waitForEvent('download');await openProjectActions(page); await saveProject(page);const backup=await download;
   const manifest=JSON.parse(await (await JSZip.loadAsync(await fs.readFile(await backup.path()))).file('project.json')!.async('string'));
   expect(manifest.images.find((image:{path:string})=>image.path==='two.png')).toMatchObject({placement:'board',boardX:before.boardX,boardY:before.boardY,boardScope:null});
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles(await backup.path());await expect(page.getByRole('status').filter({hasText:'Project imported'})).toBeVisible();
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles(await backup.path());await expect(page.getByRole('status').filter({hasText:'Project imported'})).toBeVisible();
   await page.getByRole('button',{name:'Open sorting workspace'}).click();await expect(board.getByRole('group',{name:'Card: two.png'})).toBeVisible();
   expect((await savedImages(page)).find(image=>image.path==='two.png')).toMatchObject({placement:'board',boardX:before.boardX,boardY:before.boardY,boardScope:null});
 });

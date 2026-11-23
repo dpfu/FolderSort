@@ -139,7 +139,7 @@
   .sorting-workspace--shell .app-bar__actions { gap:1px; }
   .sorting-workspace--shell .app-bar__actions>.action-menu>summary { width:34px; height:40px; }
   .sorting-workspace--shell .app-bar .undo-control .action-button { width:34px; height:40px; }
-  .workspace-export,.workspace-zoom-menu,.workspace-fit,.workspace-view-controls { display:none!important; }
+  .workspace-save,.workspace-export,.workspace-zoom-menu,.workspace-fit,.workspace-view-controls { display:none!important; }
   .workspace-mobile-actions { display:block; }
   .sorting-workspace--shell .cardPreview__imageInspect { display:none!important; }
 }

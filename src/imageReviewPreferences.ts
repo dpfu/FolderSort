@@ -11,9 +11,9 @@ export function reviewKey(value: unknown): string | undefined {
 }
 const storageKey = (projectId: string) => `folder-sort-image-review:${projectId}`;
 const initial = (): ImageReviewPreferences => ({ open: true, nextAfterMove: false, expanded: [], shortcuts: {} });
-export function readImageReviewPreferences(projectId: string): ImageReviewPreferences {
+export function readImageReviewPreferences(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)): ImageReviewPreferences {
   try {
-    const value = JSON.parse(localStorage.getItem(storageKey(projectId)) || 'null');
+    const value = JSON.parse(read(storageKey(projectId)) || 'null');
     if (!value || typeof value !== 'object') return initial();
     const shortcuts: Record<string, string> = {}, used = new Set<string>();
     for (const [destination, saved] of Object.entries(value.shortcuts || {})) {
@@ -25,7 +25,7 @@ export function readImageReviewPreferences(projectId: string): ImageReviewPrefer
   } catch { return initial(); }
 }
 
-// Presentation state is deliberately outside project records and export formats.
+// Presentation state stays separate from records and Undo; project files snapshot it.
 // A shared store lets Undo restore a shortcut after the reviewer has been closed.
 function createStore(projectId: string) {
   let value = readImageReviewPreferences(projectId);
@@ -47,6 +47,7 @@ function storeFor(projectId: string) {
   return store;
 }
 export function updateImageReviewPreferences(projectId: string, change: (previous: ImageReviewPreferences) => ImageReviewPreferences) { storeFor(projectId).update(change); }
+export function snapshotImageReviewPreferences(projectId: string) { return stores.get(projectId)?.snapshot() || readImageReviewPreferences(projectId); }
 export function useImageReviewPreferences(projectId: string) {
   const store = storeFor(projectId);
   return [React.useSyncExternalStore(store.subscribe, store.snapshot), store.update] as const;

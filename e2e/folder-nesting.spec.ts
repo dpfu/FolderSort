@@ -1,3 +1,4 @@
+import { saveProject } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page, Locator } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -146,13 +147,13 @@ test('collisions keep the chooser open; accepted nesting survives reload and pre
   expect((await state(page)).images).toEqual(before.images);
   await openWorkspaceExport(page);
   const sortedDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const sorted = await JSZip.loadAsync(await fs.readFile((await (await sortedDownload).path())!));
   const paths = Object.keys(sorted.files).filter(path => path.endsWith('.svg'));
   expect(paths).toEqual(expect.arrayContaining(['Archive/Source/0.svg', 'Archive/Source/Child/1.svg', 'Archive/Source/Child/Deep/2.svg', '_Unsorted/3.svg']));
   await openWorkspaceExport(page);
   const backupDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
+  await saveProject(page);
   const backup = await JSZip.loadAsync(await fs.readFile((await (await backupDownload).path())!));
   const manifest = JSON.parse(await backup.file('project.json')!.async('string'));
   expect(manifest.categories).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'deep', name: 'Archive/Source/Child/Deep' })]));

@@ -1,6 +1,6 @@
 import { useAsyncTask } from './useAsyncTask';
 import * as React from 'react';
-import { Download, Folder, FolderInput, FolderOpen, GalleryVerticalEnd, ImagePlus, LayoutDashboard, Pencil, Plus, Upload, CircleHelp, ChevronRight } from 'lucide-react';
+import { Download, Folder, FolderInput, FolderOpen, GalleryVerticalEnd, ImagePlus, LayoutDashboard, Pencil, Plus, Upload, Save, CircleHelp, ChevronRight } from 'lucide-react';
 import ActionMenu from './ActionMenu';
 import ExportActions, { StashExportActions } from './ExportActions';
 import ProjectSettings from './ProjectSettings';
@@ -59,8 +59,9 @@ export default function ProjectScreen(props: Props) {
       <div className="project-screen__entry">
         <button type="button" className="library-button" aria-label="Open sorting workspace" disabled={props.busy || !total} onClick={props.onOpen}><LayoutDashboard size={18} />Open board</button>
         <button type="button" className="library-button library-button--quiet" aria-label="Explore project images" disabled={props.busy || !total} onClick={props.onBrowse}><GalleryVerticalEnd size={18} />Browse images</button>
+        <button type="button" className="library-button library-button--quiet" title="Download a .sortboard file to reopen in Folder Sort" disabled={props.busy} onClick={() => props.onBackup('zip')}><Save size={18} />Save project</button>
         <ActionMenu label="Export project" className="project-export" trigger={<><Download size={18} /><span>Export</span></>}>
-          <ExportActions projectName={props.project.name} images={props.images} categories={props.categories} busy={props.busy} canFolder={props.canFolder} onSorted={props.onSorted} onBackup={props.onBackup} />
+          <ExportActions projectName={props.project.name} images={props.images} categories={props.categories} busy={props.busy} canFolder={props.canFolder} onSorted={props.onSorted} />
         </ActionMenu>
       </div>
       {props.importedCount > 0 && <div className="project-screen__imported"><ImagePlus size={17} aria-hidden="true" /><span>{props.importedCount.toLocaleString()} {props.importedCount === 1 ? 'image' : 'images'} in the last import</span><button type="button" className="library-link-button" disabled={props.busy} onClick={props.onShowImported}>Show imported images<ChevronRight size={15} /></button></div>}
@@ -99,13 +100,14 @@ export default function ProjectScreen(props: Props) {
           <input aria-label="New project name" placeholder="Project name" value={newName} disabled={props.busy} onChange={event => setNewName(event.target.value)} />
           <button type="submit" className="library-button library-button--quiet" disabled={props.busy}><Plus size={17} />New project</button>
         </form>
-        <div className="project-management__restore"><span>Restore a backup</span><button type="button" className="library-link-button" aria-label="Import project ZIP" disabled={props.busy} onClick={props.onImportZip}><Upload size={17} />ZIP</button><button type="button" className="library-link-button" aria-label="Import project folder" disabled={props.busy} onClick={props.onImportFolder}><FolderInput size={17} />Folder</button></div>
+        <div className="project-management__restore"><button type="button" className="library-link-button" title="Open a .sortboard file or an existing project backup ZIP" disabled={props.busy} onClick={props.onImportZip}><Upload size={17} />Open project</button><button type="button" className="library-link-button" disabled={props.busy} onClick={props.onImportFolder}><FolderInput size={17} />Open project folder</button>
+          {props.project && props.canFolder && <button type="button" className="library-link-button" disabled={props.busy} onClick={() => props.onBackup('folder')}><Save size={17} />Save project to folder</button>}</div>
       </section>
     </details>
     <details className="project-help"><summary><CircleHelp size={17} />Help</summary><section aria-label="How Folder Sort works">
       <p>Bring unsorted images onto Staging to compare them, then move them into folders. Remove from staging returns images to the waiting queue. Folders can contain images and subfolders.</p>
       <p>Hold one image over another to create a folder, or select images and choose New folder. Use Move to folder to choose an existing destination.</p>
-      <p>Export saves the original images in matching folders, plus a CSV. A project backup also keeps settings and image positions.</p>
+      <p>Save project downloads a .sortboard file with your images, folders, board positions, views and shortcuts. Open project restores it; existing project backup ZIPs also work. Export saves original images in matching folders, plus a CSV.</p>
     </section></details>
     {renaming && <Modal label="Rename folder" className="project-stash-rename" onClose={() => { if (!renamingBusy) setRenaming(undefined); }}>
       <form onSubmit={event => {

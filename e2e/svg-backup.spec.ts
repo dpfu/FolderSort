@@ -1,3 +1,4 @@
+import { saveProject } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { backToProject, createBoardStash, openProjectActions } from './menuBar';
 
@@ -12,10 +13,10 @@ test('SVG originals and regenerated previews remain readable after a ZIP backup 
   const board = page.getByRole('region', { name: 'Sorting board area', exact: true });
   await expect(board.locator('.cardPreview__img')).toHaveCount(2);
   await backToProject(page); await openProjectActions(page);
-  const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
+  const download = page.waitForEvent('download'); await saveProject(page);
   const path = (await (await download).path())!;
   await page.locator('.library-project-management summary').click();
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles(path);
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles(path);
   await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
   await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click();
   await expect(board.locator('.cardPreview__img')).toHaveCount(2);

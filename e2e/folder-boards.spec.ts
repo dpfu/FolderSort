@@ -85,7 +85,7 @@ test('button and browser drag intake move into the open folder, undo membership,
   await page.getByRole('button', { name: 'Undo image move', exact: true }).click(); await idle(page);
   await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click(); await idle(page);
   data = await assertFolders(page); expect(data.images.find(image => image.path === 'photo-2.png').categoryId).toBe(stash.id);
-  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   expect(zip.file('Travel/photo-2.png')).toBeTruthy(); expect(zip.file('_Staging/photo-2.png')).toBeNull();
   expect(await zip.file('assignments.csv')!.async('string')).toContain('"photo-2.png","Travel","Travel/photo-2.png"');

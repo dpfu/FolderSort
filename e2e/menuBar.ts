@@ -143,3 +143,12 @@ export async function acceptRandomPreview(page: Page) {
   await preview.getByRole('button', { name: /^Add \d+$/ }).click();
   await expect(preview).toHaveCount(0);
 }
+
+/** Save is independent of the Export menus, including on narrow screens. */
+export async function saveProject(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.project-screen__entry, .workspace-actions').first()).toBeVisible();
+  const button = page.getByRole('button', { name: 'Save project', exact: true });
+  if (!await button.isVisible()) await openBoardActions(page);
+  await button.click();
+}

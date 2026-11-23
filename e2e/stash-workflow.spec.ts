@@ -292,7 +292,7 @@ test('creates two stashes, drops into one, navigates hierarchy, moves to Staging
  expect((await records(page)).images.find(i=>i.path==='image-0.png')).toMatchObject({boardX:before.boardX,boardY:before.boardY,boardScope:before.boardScope});
  await page.screenshot({path:'/tmp/foldersort-stash-open.png'});
  await page.reload();await page.getByRole('button',{name:'Open sorting workspace'}).click();await expect(page.getByRole('navigation',{name:'Folder navigation'})).toContainText('Second');await expect(card(page,0)).toBeVisible();
- const download=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Export sorted ZIP'}).click();const zip=await JSZip.loadAsync(await fs.readFile(await (await download).path()));expect(Object.keys(zip.files).some(name=>name.endsWith('Second/image-0.png'))).toBe(true);
+ const download=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Export images (ZIP)'}).click();const zip=await JSZip.loadAsync(await fs.readFile(await (await download).path()));expect(Object.keys(zip.files).some(name=>name.endsWith('Second/image-0.png'))).toBe(true);
  const pngDownload=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Current view (PNG)'}).click();expect((await pngDownload).suggestedFilename()).toMatch(/\.png$/);
 });
 

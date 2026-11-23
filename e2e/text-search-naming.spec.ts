@@ -1,3 +1,4 @@
+import { saveProject } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { mockClipInference } from './clipFixtures';
 import { backToProject, navigateOverview, openBoardActions, openWorkspaceExport } from './menuBar';
@@ -64,7 +65,7 @@ test('untitled creation takes no focus; first entry offers names, keyboard saves
   await navigateOverview(page); await page.getByRole('button', { name: 'Open folder Untitled folder', exact: true }).click(); await idle(page); await expect(naming(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Name this folder', exact: true }).click(); await expect(naming(page)).toBeVisible();
   await naming(page).getByRole('textbox', { name: 'Folder name' }).press('Escape'); await expect(naming(page)).toHaveCount(0);
-  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
+  await openWorkspaceExport(page); const downloading = page.waitForEvent('download'); await saveProject(page);
   const zip = await JSZip.loadAsync(await fs.readFile(await (await downloading).path()));
   expect(JSON.parse(await zip.file('project.json')!.async('string')).categories[0]).toMatchObject({ unnamed: true, namingPrompted: true });
 });

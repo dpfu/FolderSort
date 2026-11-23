@@ -13,9 +13,9 @@ export const browserWidthLimit = (width: number) => Math.max(MIN_BROWSER_WIDTH, 
 export const effectiveBrowserWidth = (width: number, viewport: number) => Math.min(width, browserWidthLimit(viewport));
 export const DEFAULT_BROWSER_VIEW: BrowserView = { width: 440, size: 120, collapsed: true, filter: 'all', stash: 'all', inFolder: false, query: '', focus: 0, scrollTop: 0 };
 
-export function readImageBrowserView(projectId: string): BrowserView {
+export function readImageBrowserView(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)): BrowserView {
   try {
-    const value = JSON.parse(localStorage.getItem(`folder-sort-browser:${projectId}`) || 'null');
+    const value = JSON.parse(read(`folder-sort-browser:${projectId}`) || 'null');
     if (!value || typeof value !== 'object') return { ...DEFAULT_BROWSER_VIEW, width: defaultWidth() };
     return {
       width: Number.isFinite(value.width) && !(value.version !== 2 && value.width === 344) ? Math.max(MIN_BROWSER_WIDTH, Math.min(MAX_BROWSER_WIDTH, value.width)) : defaultWidth(),

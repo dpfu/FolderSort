@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures';
+import { saveProject } from './menuBar';
+import { test, expect } from './persistentFixtures';
 import { openProjectActions, backToProject } from './menuBar';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
@@ -29,8 +30,8 @@ test('a failed intake shows committed images, leaves no orphaned original, and k
   });
   expect(assets).toHaveLength(1);
   await openProjectActions(page);
-  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
-  expect((await downloading).suggestedFilename()).toMatch(/\.zip$/);
+  const downloading = page.waitForEvent('download'); await saveProject(page);
+  expect((await downloading).suggestedFilename()).toMatch(/\.sortboard$/);
   await page.reload(); await expect(page.getByLabel('Project contents')).toContainText('1 image');
 });
 
@@ -42,8 +43,8 @@ test('can save a first backup after the app goes offline', async ({ page, contex
   await context.setOffline(true);
   await openProjectActions(page);
   const downloading = page.waitForEvent('download', { timeout: 5000 });
-  await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
-  expect((await downloading).suggestedFilename()).toBe('Offline-backup.zip');
+  await saveProject(page);
+  expect((await downloading).suggestedFilename()).toBe('Offline-backup.sortboard');
 });
 
 test('keeps SVG backups compressed and preserves originals without network access', async ({ page, context }) => {
@@ -64,7 +65,7 @@ test('keeps SVG backups compressed and preserves originals without network acces
   // also breaks direct FileReader/arrayBuffer reads of persisted IDB blobs.
   await context.route(/^https?:\/\//, route => route.abort('internetdisconnected'));
   await openProjectActions(page);
-  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
+  const downloading = page.waitForEvent('download'); await saveProject(page);
   const bytes = await fs.readFile(await (await downloading).path());
   const zip = await JSZip.loadAsync(bytes);
   const svg = Object.keys(zip.files).find(path => path.endsWith('/vector.svg'))!;

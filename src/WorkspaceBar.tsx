@@ -25,7 +25,7 @@ type Props = {
   onInspect: () => void; onZoom: (zoom: number) => void;
   onFit: () => void; onRename: (id: string, name: string) => Promise<void>;
   currentEmpty: boolean; onDelete: (id: string) => Promise<void>;
-  onMoveFolder: (id: string) => void;
+  onMoveFolder: (id: string) => void; onSave: () => void;
 };
 
 function BoardZoomControls({ zoom, dragging, onZoom, onFit, includeFit = true }: Pick<Props, 'zoom' | 'dragging' | 'onZoom' | 'onFit'> & { includeFit?: boolean }) {
@@ -80,6 +80,7 @@ export default function WorkspaceBar(props: Props) {
       <ActionButton className="workspace-fit" icon="fit" label="Fit board" disabled={props.dragging} onClick={props.onFit} />
       </div>
       <UndoControl action={props.undo} labelled />
+      <ActionButton className="workspace-save" icon="save" label="Save project" title="Save project (.sortboard)" disabled={disabled} onClick={props.onSave} />
       <ActionMenu label="Export project" icon="export" className="workspace-export" trigger={<><Download size={18} /><span>Export</span></>}>
         {props.exportActions}
       </ActionMenu>
@@ -95,7 +96,7 @@ export default function WorkspaceBar(props: Props) {
           {props.current && <><MenuItem icon="moveToStash" label="Move folder…" disabled={disabled} onClick={() => props.onMoveFolder(props.current!.id)} /><EmptyStashAction key={props.current.id} name={props.current.name} empty={props.currentEmpty} busy={disabled} onDelete={() => props.onDelete(props.current!.id)} /></>}
           <div className="workspace-mobile-actions">{subpage('view', <SlidersHorizontal size={18} />, 'Board view')}</div>
           {subpage('similar', <ScanSearch size={18} />, 'Find similar to board')}
-          <h3>Project</h3><div className="workspace-mobile-actions">{subpage('export', <Download size={18} />, 'Export project')}</div>
+          <h3>Project</h3><div className="workspace-mobile-actions"><MenuItem icon="save" label="Save project" disabled={disabled} onClick={props.onSave} />{subpage('export', <Download size={18} />, 'Export project')}</div>
           <button type="button" className="action-menu__item" data-close-menu onClick={props.onSettings}><SlidersHorizontal size={18} /><span>Project settings</span></button>
           <MenuItem icon="back" label="Back to project" onClick={props.onBack} />
           <div className="workspace-index-mobile"><ContentIndexBadge enabled={props.clipEnabled} activeOnly labelled onOpen={props.onSettings} /></div>

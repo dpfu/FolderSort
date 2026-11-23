@@ -146,10 +146,10 @@ export function useProjectTransfers({
     });
 
   const exportBackup = (format: 'zip' | 'folder') =>
-    run('Preparing backup…', async () => {
+    run('Preparing project…', async () => {
       if (!active) return;
       if (format === 'zip')
-        download(await exportProjectZip(active.id), `${safeFilename(active.name)}.zip`);
+        download((await exportProjectZip(active.id)).slice(0, undefined, 'application/x-sortboard'), `${safeFilename(active.name)}.sortboard`);
       else {
         const picker = (
           window as unknown as {
@@ -165,10 +165,16 @@ export function useProjectTransfers({
           await parent.getDirectoryHandle(folderName, { create: true }),
         );
       }
-      setMessage('Project backup saved.');
+      setMessage(format === 'zip' ? 'Project file is ready to download.' : 'Project folder saved.');
     });
 
   const drop = async (transfer: DataTransfer) => {
+    const files = [...transfer.files || []];
+    if (files.length === 1 && /\.(sortboard|zip)$/i.test(files[0].name)) {
+      discovery.cancel();
+      await importZip(files[0]);
+      return;
+    }
     const ticket = discovery.begin('replace');
     if (!ticket) return;
     try {

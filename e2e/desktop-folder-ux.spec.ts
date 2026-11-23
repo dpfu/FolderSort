@@ -135,7 +135,7 @@ test('export names the entire project and current board explicitly and preserves
   await expect(page.getByRole('heading', { name: 'Entire project · images + CSV', exact: true })).toBeVisible();
   await expect(page.locator('.workspace-export')).toContainText('18 images · 15 unsorted');
   await expect(page.getByRole('heading', { name: 'Current board · Plants', exact: true })).toBeVisible();
-  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   expect(Object.keys(zip.files).filter(path => path.endsWith('.svg'))).toHaveLength(18);
   expect(await zip.file(`Plants/${file(0)}`)!.async('string')).toBe(svg(0));

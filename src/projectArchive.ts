@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { nanoid } from 'nanoid';
 import { database, commitTransaction } from './libraryDatabase';
 import { parseBackup, type BackupV2 } from './projectManifest';
+import { captureProjectWorkspace, remapProjectWorkspace, restoreProjectWorkspace } from './projectWorkspace';
 import { listImages, listCategories, getImageBlob, cleanRelativePath, projectClipEnabled, normalizeFolderImage, type LibraryProject, type LibraryImage, type LibraryCategory } from './imageStore';
 
 function backupPath(image: Pick<LibraryImage, 'id' | 'path'>): string {
@@ -22,6 +23,7 @@ async function backupSnapshot(projectId: string): Promise<{ backup: BackupV2; im
     settings: { clipEnabled: projectClipEnabled(project) },
     categories: categories.map(({ projectId: _projectId, ...category }) => category),
     images: images.map(({ projectId: _projectId, ...image }) => ({ ...image, file: backupPath(image) })),
+    workspace: captureProjectWorkspace(projectId, new Set(categories.map(folder => folder.id)), new Set(images.map(image => image.id))),
   };
   return { backup, images };
 }
@@ -159,8 +161,10 @@ export async function importProjectFiles(
   const project: LibraryProject = { id: nanoid(), name: backup.name, createdAt: now, updatedAt: now, settings: backup.settings, stashSequence: backup.images.reduce((max, image) => Math.max(max, image.stashOrder || 0), 0) };
   const written: string[] = [];
   const writtenCategories: string[] = [];
+  let rollbackWorkspace: (() => void) | undefined;
   try {
     const categoryIds = new Map<string, string>();
+    const imageIds = new Map<string, string>();
     for (const category of backup.categories) {
       const id = nanoid();
       await db.put('categories', { ...category, id, projectId: project.id }, id);
@@ -172,6 +176,7 @@ export async function importProjectFiles(
       const blob = await readAsset(image.file);
       if (!blob || blob.size !== image.size) throw new Error(`Missing or changed original: ${image.path}`);
       const id = nanoid();
+      imageIds.set(image.id, id);
       const tx = db.transaction(['assets', 'images'], 'readwrite');
       await commitTransaction(tx, async () => {
         // ZIP entries have no MIME type; preserve the declared image type for SVG decoding.
@@ -184,6 +189,7 @@ export async function importProjectFiles(
       });
       written.push(id);
     }
+    if (backup.workspace) rollbackWorkspace = restoreProjectWorkspace(project.id, remapProjectWorkspace(backup.workspace, categoryIds, imageIds));
     const tx = db.transaction(['projects', 'meta'], 'readwrite');
     await commitTransaction(tx, async () => {
       await tx.objectStore('projects').put(project, project.id);
@@ -191,6 +197,7 @@ export async function importProjectFiles(
     });
     return project;
   } catch (error) {
+    rollbackWorkspace?.();
     const tx = db.transaction(['assets', 'images', 'categories'], 'readwrite');
     for (const id of written) {
       await tx.objectStore('assets').delete(id);
@@ -203,9 +210,11 @@ export async function importProjectFiles(
 }
 
 export async function importProjectZip(file: File): Promise<LibraryProject> {
-  const zip = await JSZip.loadAsync(file);
+  let zip: JSZip;
+  try { zip = await JSZip.loadAsync(file); }
+  catch { throw new Error('Could not open this project file. It may be damaged or incomplete. Try the original file or another backup.'); }
   const manifest = zip.file('project.json');
-  if (!manifest) throw new Error('Missing project.json');
+  if (!manifest) throw new Error(zip.file('assignments.csv') ? 'This ZIP is an image export. Extract it and use Add folder, or open a saved project file.' : 'Choose a saved project (.sortboard) or a project backup ZIP.');
   return importProjectFiles(
     () => manifest.async('string'),
     async (path) => {

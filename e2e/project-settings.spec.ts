@@ -1,3 +1,4 @@
+import { saveProject } from './menuBar';
 import { acceptSuggestionPreview } from './menuBar';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
@@ -91,13 +92,13 @@ test('project settings default on, persist per project and round-trip in a backu
   });
   await setting(page).uncheck(); await page.reload(); await expect(setting(page)).not.toBeChecked();
   const firstId = await page.getByRole('combobox', { name: 'Project', exact: true }).inputValue();
-  await openProjectActions(page); const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)' }).click();
+  await openProjectActions(page); const downloading = page.waitForEvent('download'); await saveProject(page);
   const backup = await downloading; const zip = await JSZip.loadAsync(await fs.readFile(await backup.path()));
   expect(JSON.parse(await zip.file('project.json')!.async('string')).settings).toEqual({ clipEnabled: false });
   await page.locator('.library-project-management summary').click(); await page.getByRole('textbox', { name: 'New project name' }).fill('Second project'); await page.getByRole('button', { name: 'New project', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Second project', exact: true })).toBeVisible(); await expect(setting(page)).toBeChecked();
   await page.getByRole('combobox', { name: 'Project', exact: true }).selectOption(firstId); await expect(setting(page)).not.toBeChecked();
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles(await backup.path()); await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles(await backup.path()); await expect(page.getByRole('status').filter({ hasText: 'Project imported' })).toBeVisible();
   await expect(setting(page)).not.toBeChecked(); await page.reload(); await expect(setting(page)).not.toBeChecked();
   expect(await workers(page)).toEqual({ workers: 0, models: 0, embeds: 0 });
 });

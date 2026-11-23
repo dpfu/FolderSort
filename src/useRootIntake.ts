@@ -5,6 +5,16 @@ const sessionSeen = new Set<string>();
 const sessionCounts = new Map<string, number>();
 const countKey = (id: string, kind: string) => `folder-sort-preview-count:${id}:${kind}`;
 const key = (id: string) => `folder-sort-starter:${id}`;
+export function snapshotIntakePreferences(projectId: string) {
+  const readCount = (kind: 'random' | 'related', maximum: number) => {
+    const preference = countKey(projectId, kind), remembered = sessionCounts.get(preference);
+    if (remembered !== undefined) return clampBatch(remembered, maximum);
+    try { const saved = localStorage.getItem(preference); return clampBatch(saved === null ? 3 : Number(saved), maximum); } catch { return 3; }
+  };
+  let seen = sessionSeen.has(projectId);
+  try { seen ||= localStorage.getItem(key(projectId)) === 'done'; } catch { /* Keep the session state. */ }
+  return { random: readCount('random', MAX_RANDOM_BATCH), related: readCount('related', 12), seen };
+}
 export const MAX_RANDOM_BATCH = 24;
 export const clampBatch = (value: number, available: number) => Math.max(1, Math.min(MAX_RANDOM_BATCH, Math.max(1, available), Math.floor(Number.isFinite(value) ? value : 3)));
 

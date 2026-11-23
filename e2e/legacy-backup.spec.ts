@@ -1,3 +1,4 @@
+import { saveProject } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { backToProject, openProjectActions } from './menuBar';
 import JSZip from 'jszip';
@@ -10,7 +11,7 @@ test('a renamed legacy ZIP restores whitespace labels, distinct folders, descend
   const zip = new JSZip(); zip.file('project.json', JSON.stringify({ format: 'folder-sort-project', version: 2, name: 'Legacy study', settings: { clipEnabled: false }, categories: folders, images }));
   for (const image of images) zip.file(image.file, original);
   await page.goto('/');
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles({ name: 'Renamed-study.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles({ name: 'Renamed-study.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
   await expect(page.getByRole('status').filter({ hasText: 'Project imported and saved locally.' })).toBeVisible();
   await expect(page.getByLabel('Project contents')).toContainText('2 images');
   await expect(page.getByLabel('Project contents')).toContainText('3 folders');
@@ -29,12 +30,12 @@ test('a renamed legacy ZIP restores whitespace labels, distinct folders, descend
   await page.locator(`[data-board-group-id="${child.id}"] .stash-tile__open`).click();
   await expect(page.getByTestId('card-' + first.id)).toBeVisible();
   await backToProject(page); await openProjectActions(page);
-  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
+  const downloading = page.waitForEvent('download'); await saveProject(page);
   const exported = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   const manifest = JSON.parse(await exported.file('project.json')!.async('string'));
   expect(manifest.categories.map((folder: any) => folder.name).sort()).toEqual(folders.map(folder => folder.name).sort());
   for (const image of manifest.images) expect(await exported.file(image.file)!.async('string')).toBe(original);
-  await page.locator('input[accept=".zip,application/zip"]').setInputFiles({ name: 'Renamed-again.zip', mimeType: 'application/zip', buffer: await exported.generateAsync({ type: 'nodebuffer' }) });
+  await page.locator('input[data-testid="project-file-input"]').setInputFiles({ name: 'Renamed-again.zip', mimeType: 'application/zip', buffer: await exported.generateAsync({ type: 'nodebuffer' }) });
   await expect(page.getByRole('status').filter({ hasText: 'Project imported and saved locally.' })).toBeVisible();
   await expect.poll(() => page.getByRole('combobox', { name: 'Project', exact: true }).locator('option').count()).toBe(2);
 });
