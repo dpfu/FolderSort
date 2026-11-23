@@ -5,7 +5,7 @@ import { useContentAnalysis } from './useContentAnalysis';
 import type { LibraryImage } from './libraryStore';
 import { normalizeVector, packVector } from './contentSimilarity';
 import * as React from 'react';
-const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), analyze: vi.fn(), dispose: vi.fn(), initialize: vi.fn(), cache: vi.fn(), labels: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), analyze: vi.fn(), dispose: vi.fn(), initialize: vi.fn(), cache: vi.fn(), labels: vi.fn(), folderOrder: vi.fn() }));
 vi.mock('./libraryStore', () => ({
   clearContentAnalysis: vi.fn(), getImageBlob: async () => new Blob(['image'], { type: 'image/png' }),
   listImages: mocks.read, saveImageMetadata: mocks.save,
@@ -14,12 +14,27 @@ vi.mock('./clipClient', () => ({
   ClipError: class ClipError extends Error { constructor(message: string, readonly stage: string) { super(message); } },
   ClipClient: class {
     ready = false;
-    cache = mocks.cache; labels = mocks.labels; initialize = async () => { if (!this.ready) { await mocks.initialize(); this.ready = true; } }; analyze = mocks.analyze; dispose = mocks.dispose;
+    cache = mocks.cache; labels = mocks.labels; folderOrder = mocks.folderOrder; initialize = async () => { if (!this.ready) { await mocks.initialize(); this.ready = true; } }; analyze = mocks.analyze; dispose = mocks.dispose;
   },
 }));
 const images: LibraryImage[] = [{ id: 'one', projectId: 'p', path: 'one.png', categoryId: null, mime: 'image/png', size: 1, addedAt: 1 }];
 beforeEach(() => { vi.clearAllMocks(); mocks.read.mockResolvedValue([]); mocks.save.mockResolvedValue(undefined); mocks.cache.mockResolvedValue(undefined); mocks.labels.mockResolvedValue([{ label: 'Cats', score: .5 }]); mocks.analyze.mockResolvedValue({ model: 'test', vector: 'embedding' }); });
 afterEach(cleanup);
+it('ranks with every cached folder member and candidate, without recomputing their embeddings', async () => {
+  const vector = new Float32Array(512); vector[0] = 1;
+  const clip = packVector(vector), stored = ['one', 'two', 'candidate'].map(id => ({ ...images[0], id, clip }));
+  mocks.read.mockResolvedValue(stored); mocks.folderOrder.mockResolvedValue(['candidate', 'one', 'two']);
+  const { result } = renderHook(() => useContentAnalysis(stored));
+  await waitFor(() => expect(result.current.progress.phase).toBe('ready'));
+  await act(async () => { expect(await result.current.folderOrder(['one', 'two', 'candidate'], ['one', 'two'])).toEqual(['candidate', 'one', 'two']); });
+  expect(mocks.folderOrder).toHaveBeenCalledWith(['one', 'two', 'candidate'], ['one', 'two']);
+  expect(mocks.analyze).not.toHaveBeenCalled();
+});
+it('rejects folder ranking when subject similarity is disabled', async () => {
+  const { result } = renderHook(() => useContentAnalysis(images, false));
+  await expect(result.current.folderOrder(['one'], ['one'])).rejects.toThrow('off in project settings');
+  expect(mocks.folderOrder).not.toHaveBeenCalled();
+});
 it('prepares both encoders when enabled, even before importing any images', async () => {
   const { result, rerender } = renderHook(({ enabled }) => useContentAnalysis([], enabled), { initialProps: { enabled: false } });
   expect(mocks.initialize).not.toHaveBeenCalled();

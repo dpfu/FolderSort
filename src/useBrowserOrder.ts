@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { PileOrder } from './imageAnalysis';
 import { onWorkspaceCapture } from './projectWorkspaceEvents';
 
-const orders: PileOrder[] = ['random', 'similarity', 'semantic', 'modified', 'bytes', 'resolution', 'aspect', 'name'];
+const orders: PileOrder[] = ['random', 'similarity', 'semantic', 'folder', 'modified', 'bytes', 'resolution', 'aspect', 'name'];
 const key = (projectId: string) => `folder-sort-browser-order:${projectId}`;
 
 export function shuffled<T>(items: T[]): T[] {

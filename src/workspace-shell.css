@@ -70,12 +70,6 @@
 .sorting-workspace--shell .sorting-workspace__content-index { position:static; max-width:100%; width:auto; padding:8px; margin:2px; border:0; background:transparent; box-sizing:border-box; }
 .sorting-workspace--shell .sorting-workspace__content-index>div { flex-wrap:wrap; gap:6px; }
 .sorting-workspace--shell .sorting-workspace__content-index small { display:none; }
-.workspace-similarity { padding:6px; display:flex; flex-direction:column; gap:8px; }
-.workspace-similarity>button { min-height:42px; border:1px solid var(--line); border-radius:7px; background:var(--raised); color:var(--text); font:14px system-ui; }
-.workspace-similarity label { padding:0; }
-.workspace-similarity select { min-height:40px; }
-.workspace-similarity-reference { display:flex; align-items:center; justify-content:center; gap:5px; height:54px; }
-.workspace-similarity-reference img { max-width:68px; height:50px; object-fit:contain; }
 .sorting-workspace--browser .sorting-workspace__drag-ghost { z-index:45; }
 .sorting-workspace .card[data-arriving]::before { opacity:0; }
 .sorting-workspace .card[data-arriving] .card__surface { pointer-events:none; }

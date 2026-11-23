@@ -5,7 +5,7 @@ import { test, expect } from './fixtures';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
 import { mockClipInference } from './clipFixtures';
-import { backToProject, createBoardStash, openBoardActions, openBoardTools, openBrowserFilters, openProjectActions } from './menuBar';
+import { backToProject, createBoardStash, openBoardActions, openBrowserFilters, openProjectActions } from './menuBar';
 import { addBrowserImages, choosePileOrder, openPileOptions } from './pileDock';
 
 async function fixture(page: Page) {
@@ -27,7 +27,7 @@ const workers = (page: Page) => page.evaluate(() => (window as unknown as { clip
 
 const saved = (page: Page) => page.evaluate(async () => {
   const db = await new Promise<IDBDatabase>(resolve => { const request = indexedDB.open('sortboard-image-library-minimal', 2); request.onsuccess = () => resolve(request.result); });
-  const images = await new Promise<Array<{ id: string; path: string; clip?: { model: string; vector: string }; placement?: string; boardX?: number }>>(resolve => { const request = db.transaction('images').objectStore('images').getAll(); request.onsuccess = () => resolve(request.result); });
+  const images = await new Promise<Array<{ id: string; path: string; categoryId: string | null; clip?: { model: string; vector: string }; placement?: string; boardX?: number }>>(resolve => { const request = db.transaction('images').objectStore('images').getAll(); request.onsuccess = () => resolve(request.result); });
   db.close(); return images;
 });
 const addMore = (page: Page, count: number, prefix: string) => page.locator('input[accept="image/*"]').evaluate((input: HTMLInputElement, { count, prefix }) => {
@@ -112,9 +112,10 @@ test('turning CLIP off removes every content action; color matching still works'
   await page.getByRole('button', { name: 'Open folder Color', exact: true }).click(); await page.locator('.sorting-workspace__board .card').first().click();
   await page.getByRole('button', { name: 'Show related image suggestions' }).click();
   await expect(page.getByRole('combobox', { name: 'Suggestion method' }).locator('option[value=clip]')).toHaveCount(0);
-  await acceptSuggestionPreview(page, 'color'); await expect(page.locator('.sorting-workspace__board .card')).toHaveCount(6);
-  await openBoardTools(page); await expect(page.getByRole('combobox', { name: 'Similarity method' }).locator('option[value=clip]')).toHaveCount(0); await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Expand image browser' }).click(); await openBrowserFilters(page); await expect(page.getByRole('combobox', { name: 'Image browser order' }).locator('option[value=semantic]')).toHaveCount(0);
+  await acceptSuggestionPreview(page, 'color');
+  // The board virtualizes offscreen cards; acceptance must save all six members.
+  await expect.poll(async () => (await saved(page)).filter(image => image.categoryId !== null).length).toBe(6);
+  await page.getByRole('button', { name: 'Expand image browser' }).click(); await openBrowserFilters(page); await expect(page.getByRole('combobox', { name: 'Image browser order' }).locator('option[value=semantic], option[value=folder]')).toHaveCount(0);
   expect(await workers(page)).toEqual(stopped);
 });
 

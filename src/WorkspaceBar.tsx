@@ -1,6 +1,6 @@
 import FolderRenameDialog from './FolderRenameDialog';
 import * as React from 'react';
-import { ChevronDown, ChevronRight, CircleHelp, Download, Folder, LayoutDashboard, Pencil, ScanSearch, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleHelp, Download, Folder, LayoutDashboard, Pencil, SlidersHorizontal } from 'lucide-react';
 import ActionMenu from './ActionMenu';
 import MenuBar from './MenuBar';
 import { ActionButton, MenuItem } from './UiActions';
@@ -17,7 +17,7 @@ type Props = {
   selectedCount: number; selectMode: boolean;
   busy: boolean; dragging: boolean; zoom: number; undo?: UndoView;
   clipEnabled: boolean; takeOutHover: string | null;
-  status: string; error: string; similarity: React.ReactNode; exportActions: React.ReactNode;
+  status: string; error: string; exportActions: React.ReactNode;
   onBack: () => void; onSettings: () => void; onNavigate: (id: string | null) => void; onDeselect: () => void;
   onMove: () => void;
   removal?: { label: string; onRemove: () => void };
@@ -42,12 +42,12 @@ function BoardZoomControls({ zoom, dragging, onZoom, onFit, includeFit = true }:
 }
 
 export default function WorkspaceBar(props: Props) {
-  const [page, setPage] = React.useState<'main' | 'view' | 'similar' | 'export' | 'help'>('main');
+  const [page, setPage] = React.useState<'main' | 'view' | 'export' | 'help'>('main');
   const [rename, setRename] = React.useState(false);
   const selected = props.selectedCount > 0;
   React.useEffect(() => { if (props.error) setPage('main'); }, [props.error]);
   const disabled = props.busy || props.dragging;
-  const titles = { main: 'Board actions', view: 'Board view', similar: 'Find similar', export: 'Export project', help: 'Help' };
+  const titles = { main: 'Board actions', view: 'Board view', export: 'Export project', help: 'Help' };
   const subpage = (next: typeof page, icon: React.ReactNode, label: string) => <button type="button" className="action-menu__page-button" onClick={() => setPage(next)}>{icon}<span>{label}</span><ChevronRight size={15} /></button>;
   return <>
     <MenuBar label="Board menu bar" leading={<ActionButton className="workspace-project" title={`Back to project · ${props.projectName}`} icon="back" label="Back to project" onClick={props.onBack}><span>{props.projectName}</span></ActionButton>}
@@ -95,7 +95,6 @@ export default function WorkspaceBar(props: Props) {
             {props.current && <button type="button" className="action-menu__item" data-close-menu disabled={disabled} onClick={() => { setRename(true); }}><Pencil size={18} /><span>Rename folder</span></button>}</>}
           {props.current && <><MenuItem icon="moveToStash" label="Move folder…" disabled={disabled} onClick={() => props.onMoveFolder(props.current!.id)} /><EmptyStashAction key={props.current.id} name={props.current.name} empty={props.currentEmpty} busy={disabled} onDelete={() => props.onDelete(props.current!.id)} /></>}
           <div className="workspace-mobile-actions">{subpage('view', <SlidersHorizontal size={18} />, 'Board view')}</div>
-          {subpage('similar', <ScanSearch size={18} />, 'Find similar to board')}
           <h3>Project</h3><div className="workspace-mobile-actions"><MenuItem icon="save" label="Save project" disabled={disabled} onClick={props.onSave} />{subpage('export', <Download size={18} />, 'Export project')}</div>
           <button type="button" className="action-menu__item" data-close-menu onClick={props.onSettings}><SlidersHorizontal size={18} /><span>Project settings</span></button>
           <MenuItem icon="back" label="Back to project" onClick={props.onBack} />
@@ -103,7 +102,6 @@ export default function WorkspaceBar(props: Props) {
           {subpage('help', <CircleHelp size={18} />, 'Help')}
         </>}
         {page === 'view' && <BoardZoomControls {...props} />}
-        {page === 'similar' && props.similarity}
         {page === 'export' && props.exportActions}
         {page === 'help' && <div className="workspace-help">
           <p><b>Navigate</b> — pinch with two fingers to zoom and pan. Drag empty board space with one finger. Trackpad pinch also zooms the board. Hold Space and drag to pan with a mouse; Escape exits hand mode.</p>

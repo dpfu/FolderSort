@@ -33,7 +33,6 @@ export async function openWorkspaceExport(page: Page) {
   if (await direct.isVisible()) { if (!await direct.evaluate(element => (element as HTMLDetailsElement).open)) await direct.locator('summary').click(); }
   else await openBoardActions(page, 'Export project');
 }
-export async function openBoardTools(page: Page) { await openBoardActions(page, 'Find similar to board'); }
 export async function zoomBoard(page: Page, direction: 'in' | 'out') {
   const zoom = page.locator('.workspace-zoom-menu');
   if (await zoom.isVisible()) {

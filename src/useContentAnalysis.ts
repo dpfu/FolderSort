@@ -228,6 +228,14 @@ export function useContentAnalysis(images: LibraryImage[], enabled = true) {
   }, [client, hydrate]);
   const similar = React.useCallback(async (candidates: string[], references: string[], limit: number) =>
     (await client()).similar(candidates, references, limit), [client]);
+  const folderOrder = React.useCallback(async (candidates: string[], references: string[]) => {
+    requireEnabled();
+    const readable = await ensureReferences(references);
+    if (!readable.length) throw new Error('No readable images in this folder.');
+    await ensureReferences(candidates);
+    requireEnabled();
+    return (await client()).folderOrder(candidates, readable);
+  }, [client, ensureReferences]);
   const suggestNames = React.useCallback(async (references: string[], labels: string[], limit = 3) => {
     requireEnabled();
     const readable = await ensureReferences(references);
@@ -271,7 +279,7 @@ export function useContentAnalysis(images: LibraryImage[], enabled = true) {
     window.addEventListener('online', retryOnline);
     return () => window.removeEventListener('online', retryOnline);
   }, [start]);
-  return { progress, revision, orderRevision, start: resume, pause, deactivate, retrySkipped, rebuild, ensureReferences, order, similar, suggestNames, setInteracting };
+  return { progress, revision, orderRevision, start: resume, pause, deactivate, retrySkipped, rebuild, ensureReferences, order, folderOrder, similar, suggestNames, setInteracting };
 }
 
 export type ContentIndex = ReturnType<typeof useContentAnalysis>;

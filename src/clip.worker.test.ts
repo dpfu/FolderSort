@@ -15,6 +15,17 @@ async function run() {
   await import('./clip.worker');
   await worker.onmessage({ data: { kind: 'pixels', requestId: 1, id: 'one', width: 1, height: 1, pixels: new Uint8ClampedArray(4) } });
 }
+it('ranks the complete folder profile in the worker using cached image vectors', async () => {
+  const worker = { postMessage: runtime.post, onmessage: undefined as unknown as (event: { data: object }) => Promise<void> };
+  vi.stubGlobal('self', worker); vi.stubGlobal('navigator', {});
+  const { packVector, normalizeVector } = await import('./contentSimilarity');
+  const vector = (x: number, y = 0) => { const values = new Float32Array(512); values[0] = x; values[1] = y; return packVector(normalizeVector(values)); };
+  await import('./clip.worker');
+  await worker.onmessage({ data: { kind: 'cache', requestId: 1, images: [{ id: 'a', clip: vector(1) }, { id: 'b', clip: vector(0, 1) }, { id: 'shared', clip: vector(1, 1) }] } });
+  await worker.onmessage({ data: { kind: 'folder-order', requestId: 2, candidates: ['a', 'missing', 'shared', 'b'], references: ['a', 'b'] } });
+  expect(runtime.post).toHaveBeenCalledWith({ requestId: 2, result: ['shared', 'a', 'b'] });
+  expect(runtime.infer).not.toHaveBeenCalled(); expect(runtime.textLoad).not.toHaveBeenCalled();
+});
 it('releases input tensors even when inference fails before producing output', async () => {
   runtime.infer.mockRejectedValue(new Error('Inference failed'));
   await run();

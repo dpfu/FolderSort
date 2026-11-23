@@ -26,6 +26,7 @@
 .image-browser__order label { display:flex; flex:1; align-items:center; gap:10px; min-width:0; font-size:13px; color:var(--browser-muted); }
 .image-browser__order select { flex:1; min-width:0; width:100%; min-height:38px; padding:7px 30px 7px 10px; border:1px solid var(--browser-line); border-radius:7px; color:#e2ede5; font-size:14px; }
 .image-browser__order button { display:grid; place-items:center; width:28px; height:36px; padding:0; background:transparent; border:0; color:var(--browser-muted); }
+.image-browser__order-status { margin:0 0 8px; color:var(--browser-muted); font-size:12px; }
 .image-browser__filter-toggle { display:flex; align-items:center; gap:8px; min-height:32px; padding:2px 0; border:0; background:transparent; color:var(--browser-muted)!important; font-size:14px!important; }
 .image-browser__filter-dot { width:6px; height:6px; border-radius:50%; background:#b3e5c6; }
 .image-browser__applied { display:flex; flex-wrap:wrap; gap:5px; padding:5px 0 8px; }

@@ -13,6 +13,7 @@ export type ClipJob =
   | { kind: 'pixels'; id: string; pixels: Uint8ClampedArray; width: number; height: number }
   | { kind: 'cache'; images: Array<{ id: string; clip: ContentAnalysis }> }
   | { kind: 'order'; ids: string[] }
+  | { kind: 'folder-order'; candidates: string[]; references: string[] }
   | { kind: 'similar'; candidates: string[]; references: string[]; limit: number }
   | { kind: 'labels'; references: string[]; labels: string[]; limit: number };
 export type LabelMatch = { label: string; score: number };
@@ -95,6 +96,21 @@ function dot(left: Float32Array, right: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < left.length; i++) sum += left[i] * right[i];
   return sum;
+}
+
+/** Equal-weight mean cosine similarity to the entire folder. No all-pairs matrix
+ * or approximate shortlist: one combined reference scores every indexed image. */
+export function folderContentOrder(candidates: EmbeddedImage[], references: EmbeddedImage[]): string[] {
+  const unique = [...new Map(references.map(image => [image.id, image])).values()];
+  if (!unique.length) return [];
+  const mean = new Float64Array(CLIP_DIMENSIONS);
+  for (const reference of unique) for (let i = 0; i < mean.length; i++) mean[i] += reference.vector[i] / unique.length;
+  // Keep a zero/cancelling mean valid: equal scores retain the input order.
+  return candidates.map(image => {
+    let score = 0;
+    for (let i = 0; i < mean.length; i++) score += image.vector[i] * mean[i];
+    return { id: image.id, score };
+  }).sort((a, b) => b.score - a.score).map(image => image.id);
 }
 
 // A deterministic random projection is only a shortlist. Final scores always use

@@ -2,7 +2,7 @@ import { saveProject } from './menuBar';
 import { acceptSuggestionPreview } from './menuBar';
 import { showImageBrowser } from './menuBar';
 import { mockClipInference } from './clipFixtures';
-import { addAllUnsortedToBoard, openBoardActions, openWorkspaceExport, openBoardTools, zoomBoard, fitBoard, createBoardStash, backToProject, openProjectActions, openProjectStashes, openBrowserFilters, browserOptions, moveReviewedImage, openProjectImage, closeProjectImage, hideBrowserFilters, browserImageSize, browserSelectAll } from './menuBar';
+import { addAllUnsortedToBoard, openBoardActions, openWorkspaceExport, zoomBoard, fitBoard, createBoardStash, backToProject, openProjectActions, openProjectStashes, openBrowserFilters, browserOptions, moveReviewedImage, openProjectImage, closeProjectImage, hideBrowserFilters, browserImageSize, browserSelectAll } from './menuBar';
 import { addBrowserImages, choosePileOrder, openPileOptions } from './pileDock';
 import type { Page, Locator } from '@playwright/test';
 import { test, expect } from './fixtures';
@@ -149,7 +149,7 @@ async function savedImages(page: Page) {
 
 /** Replace only model loading/inference. Cache decoding, ordering and neighbour
  * ranking still run in the real worker. CI never downloads AI models. */
-test('CLIP starts automatically, is cached in backups, and shared by pile and board matching', async ({ page }) => {
+test('CLIP starts automatically, is cached in backups, and shared by browser order and image previews', async ({ page }) => {
   await mockClipInference(page, false, 1200);
   const modelRequests: string[] = [];
   await page.route(/https:\/\/(huggingface\.co|cdn\.jsdelivr\.net)\//, (route) => { modelRequests.push(route.request().url()); return route.abort(); });
@@ -159,18 +159,16 @@ test('CLIP starts automatically, is cached in backups, and shared by pile and bo
   const counts = () => page.evaluate(() => (window as unknown as { clipCounts: { workers: number; models: number; embeds: number } }).clipCounts);
   await expect.poll(async () => (await counts()).models).toBe(1);
   const order = page.locator('select[aria-label="Image browser order"]');
-  const method = page.locator('select[aria-label="Similarity method"]');
   const index = page.getByRole('region', { name: 'CLIP indexing' });
   await choosePileOrder(page, 'semantic');
-  await openBoardTools(page);
-  await expect(method).toHaveValue('clip');
+  await expect(order).toHaveValue('semantic');
   await openBoardActions(page); await page.getByRole('button', { name: 'Project settings', exact: true }).click();
   await expect(index).toContainText('CLIP 4 / 4 indexed');
   await page.getByRole('button', { name: 'Close project settings' }).click();
   await expect.poll(async () => (await savedImages(page)).filter((image) => image.clip).length).toBe(4);
   expect((await counts()).embeds).toBe(4);
   await showImageBrowser(page);
-    const pile = page.getByRole('region', { name: 'Image browser' });
+  const pile = page.getByRole('region', { name: 'Image browser' });
   const names = () => pile.locator('.card--sort').evaluateAll((cards) => cards.map(card => card.getAttribute('aria-label')!.replace('Card: ', '').split('. Current area:')[0]));
   await expect.poll(names).toEqual(['a-source.png', 'z-variant.png', 'b-other.png', 'y-other-variant.png']);
   await page.getByRole('button', { name: 'Expand image browser' }).click();
@@ -202,8 +200,9 @@ test('CLIP starts automatically, is cached in backups, and shared by pile and bo
 
   // Project files retain the folder that was open at save time.
   await expect(page.locator('[data-current-location]')).toHaveText('References');
-  await openBoardTools(page);
-  await expect(page.getByRole('button', { name: /^(Move matches here|Add matches|Find similar)$/ })).toBeDisabled();
+  await openBoardActions(page);
+  await expect(page.getByRole('button', { name: 'Find similar to board', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(board.locator('.card--sort')).toHaveCount(4);
   // Enabling the restored project prepares both encoders even with a complete image cache.
   expect((await counts()).models).toBe(1);
@@ -217,17 +216,13 @@ test('a CLIP download failure leaves normal sorting usable on mobile', async ({ 
   await page.goto('/');
   await importSimilarityFixtures(page);
   await expect(page.getByRole('main', { name: 'Sorting workspace' })).toBeVisible();
-  const method = page.locator('select[aria-label="Similarity method"]');
-  await openBoardTools(page);
-  await expect(method).toBeInViewport();
-  await method.selectOption('clip');
   await openBoardActions(page); await page.getByRole('button', { name: 'Project settings', exact: true }).click();
   await expect(page.getByRole('region', { name: 'CLIP indexing' })).toContainText('CLIP unavailable: Model download failed');
   await expect(page.getByRole('button', { name: 'Retry CLIP indexing' })).toBeInViewport();
   await page.getByRole('button', { name: 'Close project settings' }).click();
   await expect(page.getByRole('region', { name: 'Sorting board area' }).locator('.card--sort')).toHaveCount(4);
-  await openBoardTools(page);
-  await method.selectOption('color');
+  await choosePileOrder(page, 'similarity');
+  await expect(page.getByRole('combobox', { name: 'Image browser order' })).toHaveValue('similarity');
   await openBoardActions(page); await page.getByRole('button', { name: 'Project settings', exact: true }).click();
   await expect(page.getByRole('region', { name: 'CLIP indexing' })).toContainText('CLIP unavailable');
 });
@@ -312,9 +307,10 @@ test('can analyze and sort on mobile when worker decoding is unavailable', async
   await expect(page.getByRole('button', { name: 'Expand image browser' })).toBeInViewport();
 
   await openReferenceFolder(page);
-  await openBoardTools(page);
-  await page.getByRole('combobox', { name: 'Similarity method' }).selectOption('color');
-  await page.getByRole('button', { name: /^(Move matches here|Add matches|Find similar)$/ }).click();
+  await page.getByRole('region', { name: 'Sorting board area' }).locator('.card').first().click();
+  await page.getByRole('button', { name: 'Show related image suggestions', exact: true }).click();
+  await acceptSuggestionPreview(page, 'color');
+  await fitBoard(page);
   await expect(page.getByRole('region', { name: 'Sorting board area' }).locator('.card--sort')).toHaveCount(4);
   await expect(page.getByRole('region', { name: 'Sorting board area' }).getByRole('group', { name: 'Card: b-other.png' })).toBeInViewport({ ratio: 1 });
 });
@@ -891,12 +887,11 @@ test('workspace tools dismiss accessibly and sorted export keeps originals and C
   await seedOverviewImages(page, 6);
   await page.getByRole('button', { name: 'Return to sorting board' }).click();
   await expect(page.getByRole('button', { name: /^(Move matches here|Add matches|Find similar)$/ })).toHaveCount(0);
-  await openBoardTools(page);
-  await expect(page.getByRole('combobox', { name: 'Similarity method' })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Similarity method' }).focus();
+  await openBoardActions(page, 'Help');
+  await page.getByRole('button', { name: 'Back to board actions', exact: true }).focus();
   await page.keyboard.press('Escape');
   await expect(page.locator('.workspace-actions > summary')).toBeFocused();
-  await expect(page.getByRole('combobox', { name: 'Similarity method' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Back to board actions', exact: true })).toHaveCount(0);
   const downloading = page.waitForEvent('download');
   await sortedExport(page);
   const archive = await downloading;
