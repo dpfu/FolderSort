@@ -1,0 +1,40 @@
+import { test, expect } from './persistentFixtures';
+import { backToProject, openProjectActions } from './menuBar';
+import JSZip from 'jszip';
+import fs from 'node:fs/promises';
+
+test('a renamed legacy ZIP restores whitespace labels, distinct folders, descendants and originals', async ({ page }) => {
+  const original = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"><rect width="240" height="180" fill="#a9bca4"/></svg>';
+  const folders = [{ id: 'parent', name: 'Analysis ', createdAt: 1 }, { id: 'child', name: 'Analysis /Detail ', createdAt: 2 }, { id: 'distinct', name: 'Analysis', createdAt: 3 }];
+  const images = ['one', 'two'].map((id, index) => ({ id, path: `${id}.svg`, file: `images/${id}/${id}.svg`, mime: 'image/svg+xml', size: Buffer.byteLength(original), addedAt: 1, categoryId: index ? 'distinct' : 'child', boardScope: index ? 'distinct' : 'child', placement: 'board', boardX: 320, boardY: 180 }));
+  const zip = new JSZip(); zip.file('project.json', JSON.stringify({ format: 'folder-sort-project', version: 2, name: 'Legacy study', settings: { clipEnabled: false }, categories: folders, images }));
+  for (const image of images) zip.file(image.file, original);
+  await page.goto('/');
+  await page.locator('input[accept=".zip,application/zip"]').setInputFiles({ name: 'Renamed-study.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+  await expect(page.getByRole('status').filter({ hasText: 'Project imported and saved locally.' })).toBeVisible();
+  await expect(page.getByLabel('Project contents')).toContainText('2 images');
+  await expect(page.getByLabel('Project contents')).toContainText('3 folders');
+  const restored = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>(resolve => { const r = indexedDB.open('sortboard-image-library-minimal', 2); r.onsuccess = () => resolve(r.result); });
+    const read = (store: string) => new Promise<any[]>(resolve => { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => resolve(r.result); });
+    const [folders, images] = await Promise.all([read('categories'), read('images')]); db.close(); return { folders, images };
+  });
+  expect(restored.folders.map(folder => folder.name).sort()).toEqual(folders.map(folder => folder.name).sort());
+  const child = restored.folders.find(folder => folder.name === 'Analysis /Detail ')!, parent = restored.folders.find(folder => folder.name === 'Analysis ')!;
+  const first = restored.images.find(image => image.path === 'one.svg')!;
+  expect(first).toMatchObject({ categoryId: child.id, boardScope: child.id, boardX: 320, boardY: 180 });
+  await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click();
+  await page.locator(`[data-board-group-id="${parent.id}"] .stash-tile__open`).click();
+  await expect(page.locator(`[data-board-group-id="${child.id}"]`)).toBeVisible();
+  await page.locator(`[data-board-group-id="${child.id}"] .stash-tile__open`).click();
+  await expect(page.getByTestId('card-' + first.id)).toBeVisible();
+  await backToProject(page); await openProjectActions(page);
+  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Project backup (ZIP)', exact: true }).click();
+  const exported = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
+  const manifest = JSON.parse(await exported.file('project.json')!.async('string'));
+  expect(manifest.categories.map((folder: any) => folder.name).sort()).toEqual(folders.map(folder => folder.name).sort());
+  for (const image of manifest.images) expect(await exported.file(image.file)!.async('string')).toBe(original);
+  await page.locator('input[accept=".zip,application/zip"]').setInputFiles({ name: 'Renamed-again.zip', mimeType: 'application/zip', buffer: await exported.generateAsync({ type: 'nodebuffer' }) });
+  await expect(page.getByRole('status').filter({ hasText: 'Project imported and saved locally.' })).toBeVisible();
+  await expect.poll(() => page.getByRole('combobox', { name: 'Project', exact: true }).locator('option').count()).toBe(2);
+});

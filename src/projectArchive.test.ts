@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
+import { getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listCategories, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
 import { parseBackup } from './projectManifest';
 
 const image = { id: 'one', path: 'one.png', file: 'images/one/one.png', mime: 'image/png', size: 1, addedAt: 1, categoryId: null };
@@ -29,6 +29,24 @@ it('round-trips explicit untitled state without interpreting a folder’s litera
   expect(parseBackup(JSON.stringify({ ...manifest, categories: [folder] })).categories).toEqual([folder]);
   expect(parseBackup(JSON.stringify({ ...manifest, categories: [{ ...folder, unnamed: false }] })).categories[0].unnamed).toBe(false);
   expect(() => parseBackup(JSON.stringify({ ...manifest, categories: [{ ...folder, unnamed: 'true' }] }))).toThrow('naming state');
+});
+it('restores legacy whitespace in folder names without changing hierarchy, assignments or image positions', async () => {
+  const categories = [{ id: 'parent', name: 'Analysis ', createdAt: 1 }, { id: 'child', name: 'Analysis /Detail ', createdAt: 2 }, { id: 'distinct', name: 'Analysis', createdAt: 3 }];
+  const backup = { ...manifest, categories, images: [{ ...image, categoryId: 'child', boardScope: 'child', boardX: 320, boardY: 180, placement: 'board' }] };
+  const parsed = parseBackup(JSON.stringify(backup));
+  expect(parsed.categories).toEqual(categories);
+  expect(parseBackup(JSON.stringify({ ...backup, ...parsed })).categories).toEqual(categories);
+  const project = await importProjectFiles(async () => JSON.stringify(backup), async () => new Blob(['a']));
+  const folders = await listCategories(project.id), [restored] = await listImages(project.id);
+  expect(folders.map(folder => folder.name).sort()).toEqual(categories.map(folder => folder.name).sort());
+  expect(restored).toMatchObject({ categoryId: folders.find(folder => folder.name === 'Analysis /Detail ')!.id, boardX: 320, boardY: 180 });
+  expect(await (await getImageBlob(restored.id))!.text()).toBe('a');
+});
+it('keeps rejecting unsafe paths and duplicate legacy names', () => {
+  for (const name of [' ../Outside ', '/absolute ', 'Parent//Child ', 'Parent\\Child ', 'Parent/./Child ', 'Parent/../Child ', 'Name\0']) {
+    expect(() => parseBackup(JSON.stringify({ ...manifest, categories: [{ id: 'f', name, createdAt: 1 }] }))).toThrow();
+  }
+  expect(() => parseBackup(JSON.stringify({ ...manifest, categories: [{ id: 'one', name: 'Analysis ', createdAt: 1 }, { id: 'two', name: 'analysis ', createdAt: 2 }] }))).toThrow('folder name');
 });
 it('rolls back imported images and stashes when a later asset is missing', async () => {
   const before = await listProjects();

@@ -39,9 +39,13 @@ export function parseBackup(raw: string): ParsedBackup {
     const cleanName = cleanCategoryName(category.name);
     if (category.layoutInitialized !== undefined && typeof category.layoutInitialized !== 'boolean') throw new Error('Invalid folder layout');
     if ([category.unnamed, category.namingPrompted].some(value => value !== undefined && typeof value !== 'boolean')) throw new Error('Invalid folder naming state');
-    if (cleanName !== category.name || categoryNames.has(cleanName.toLocaleLowerCase())) throw new Error('Invalid folder name');
+    // Older exports can contain leading/trailing spaces. They are valid saved
+    // labels, including in parent prefixes; preserve them exactly so importing
+    // never silently reparents a child or merges two distinct legacy folders.
+    // Canonical separators, traversal checks and reserved names still apply.
+    if (cleanName !== category.name.trim() || categoryNames.has(category.name.toLocaleLowerCase())) throw new Error('Invalid folder name');
     categoryIds.add(category.id);
-    categoryNames.add(cleanName.toLocaleLowerCase());
+    categoryNames.add(category.name.toLocaleLowerCase());
   }
   const ids = new Set<string>();
   const paths = new Set<string>();
