@@ -13,7 +13,9 @@ import { useWorkspaceMatching } from './useWorkspaceMatching';
 import { useAsyncTask } from './useAsyncTask';
 import { FolderNavigation } from './folderNavigation';
 import { resolveImageDrop, type ImageDragSource, type ImageDrop } from './imageDrop';
-import type { BoardEdit } from './boardEdit';
+import type { BoardEdit, BoardPlacementOptions } from './boardEdit';
+import { useBoardArrangement } from './useBoardArrangement';
+import { BOARD_IMAGE_SIZE } from './boardArrangement';
 import { useThumbnailUrls } from './useThumbnailUrls';
 import * as React from 'react';
 import { useStableCallback } from './useStableCallback';
@@ -96,12 +98,12 @@ type Props = {
   onRequestFolderMove: (id: string) => void;
   onDeleteEmptyStash: (id: string) => Promise<void>;
   onPrepareStash: (id: string | null, width: number) => Promise<void>;
-  onPlaceOnBoard: (moves: BoardMove[]) => BoardEdit;
+  onPlaceOnBoard: (moves: BoardMove[], options?: BoardPlacementOptions) => BoardEdit;
   onRemoveFromBoard: (ids: string[], sourceId: string | null, sourceName: string) => void;
 };
 
 const WORLD_WIDTH = 2200;
-const CARD_WIDTH = 172;
+const CARD_WIDTH = BOARD_IMAGE_SIZE;
 
 function contains(rect: DOMRect | undefined, point: Point): boolean {
   return !!rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
@@ -210,7 +212,6 @@ export default function SortingWorkspace({
   const suggestionBatches = React.useRef(new Map<string, BoardMove[][]>());
   const previewThumbnails = React.useCallback((ids: string[]) => setSimilarPreviewIds(current => current.join(',') === ids.join(',') ? current : ids), []);
   const [analysisNotice, setAnalysisNotice] = useTimedValue('', 7000);
-  const contextMenu = useContextMenuController(`${projectId}:${scopeId}`, busy || saving || !!dragging || !!folderDragId || previewDragging, setAnalysisNotice);
   const imagesRef = React.useRef(images);
   imagesRef.current = images;
   const analysis = useImageAnalysis(images);
@@ -332,6 +333,14 @@ export default function SortingWorkspace({
   const folderReferences = React.useMemo(() => scopeId ? images.filter(image => image.categoryId === scopeId) : [], [images, scopeId]);
   const folderOrderAvailable = clipEnabled && folderReferences.length > 0;
   const folderOrder = useFolderImageOrder(pileOrder === 'folder' && clipEnabled, scopeId, images, content, !!dragging);
+  const arrangement = useBoardArrangement({ scopeId, images, selectedIds, board: boardRef,
+    blocked: busy || saving || !!dragging || !!folderDragId || previewDragging || !!chooserOpen,
+    onPlace: moves => {
+      const edit = saveBoardMoves(moves, { intent: 'arrange' });
+      setMultiSelect(false); return edit;
+    }, onNotice: setAnalysisNotice });
+  const canArrange = !browserPanel.expanded && selectedImages.length > 1 && selectedImages.every(image => imageOnScopeBoard(image, scopeId));
+  const contextMenu = useContextMenuController(`${projectId}:${scopeId}`, busy || saving || arrangement.running || !!dragging || !!folderDragId || previewDragging, setAnalysisNotice);
   React.useEffect(() => {
     if (pileOrder === 'folder' && !folderOrderAvailable) { setPileOrder('random'); setReverseOrder(false); }
   }, [pileOrder, folderOrderAvailable, setPileOrder, setReverseOrder]);
@@ -351,7 +360,7 @@ export default function SortingWorkspace({
     const result = [...ordered, ...byId.values()];
     return reverseOrder ? result.reverse() : result;
   }, [images, pileOrder, metadata, reverseOrder, similarityIds, contentIds, folderOrder.ids, trayOrder]);
-  const visibleBoardCards = boardCards.filter(card => card.id === selectedId || card.id === dragging?.id ||
+  const visibleBoardCards = boardCards.filter(card => arrangement.transitions.has(card.id) || card.id === selectedId || card.id === dragging?.id ||
     card.x + CARD_WIDTH >= boardWindow.left && card.x <= boardWindow.right && card.y + CARD_WIDTH >= boardWindow.top && card.y <= boardWindow.bottom)
     .map(card => ({ ...card, src: objectUrls.get(card.id) }));
   useThumbnails(thumbnails, [...visibleBoardCards.map(card => card.id), ...similarPreviewIds,
@@ -841,7 +850,7 @@ export default function SortingWorkspace({
   const overlayPoint = dragDisplayPointRef.current;
   const overlaySize = dragging && dragPointRef.current ? dragPreviewSize(dragging.id, dragPointRef.current) : 0;
   const analysisStatus = analysisProgress.running ? `Analyzing images… ${analysisProgress.done} / ${analysisProgress.total}` :
-    preparingOrder ? 'Preparing image order…' : '';
+    arrangement.running ? 'Preparing arrangement…' : preparingOrder ? 'Preparing image order…' : '';
 
   const visibleGroups = categoryLayout.groups.filter(group => group.x + group.width >= boardWindow.left && group.x <= boardWindow.right && group.y + group.height >= boardWindow.top && group.y <= boardWindow.bottom);
   const breadcrumbs = currentStash ? currentStash.name.split('/').map((_, index, parts) => categories.find(stash => stash.name.toLocaleLowerCase() === parts.slice(0, index + 1).join('/').toLocaleLowerCase())).filter((stash): stash is LibraryCategory => !!stash) : [];
@@ -897,6 +906,10 @@ export default function SortingWorkspace({
       run: () => { setRandomDraft(null); setRelatedRequest(previous => ({ id, serial: (previous?.serial || 0) + 1 })); } });
     if (source === 'browser') actions.push({ id: 'place', label: allHere ? 'Locate on board' : scopeId === null ? targets.filter(item => !imageOnScopeBoard(item, scopeId)).every(item => item.categoryId === null) ? 'Add to staging' : 'Move to staging' : `Move to “${currentStash?.name.split('/').at(-1)}”`,
       run: () => allHere ? revealImages(ids) : addMarkedToBoard(ids) });
+    if (source === 'board' && multiple && allHere) actions.push(
+      { id: 'arrange-row', label: 'Arrange in a row', separator: true, run: () => arrangement.arrange('row', ids) },
+      { id: 'arrange-column', label: 'Arrange in a column', run: () => arrangement.arrange('column', ids) },
+      { id: 'arrange-collage', label: 'Arrange as collage', run: () => arrangement.arrange('collage', ids) });
     actions.push({ id: 'move', label: 'Move to folder…', separator: true, run: () => setContextMoveIds(ids) },
       { id: 'new', label: 'New folder', run: () => createStash(ids) });
     if (allHere) actions.push({ id: 'remove', label: removalLabel, separator: true, run: () => removeFromBoard(ids) });
@@ -964,7 +977,7 @@ export default function SortingWorkspace({
     <WorkspaceBar projectName={projectName} clipEnabled={clipEnabled} current={currentStash} breadcrumbs={breadcrumbs} parent={parentStash}
       folderTitle={currentStash?.unnamed ? <FolderNameSuggestions key={currentStash.id} folder={currentStash} images={images} categories={categories} enabled={clipEnabled} busy={busy || saving} onRename={onRenameStash} /> : undefined}
       selectedCount={selectedImages.length} selectMode={multiSelect}
-      busy={busy || saving} dragging={!!dragging || !!folderDragId} zoom={zoom} undo={undo}
+      busy={busy || saving || arrangement.running} dragging={!!dragging || !!folderDragId} zoom={zoom} undo={undo}
       status={exportStatus || exportNotice || (busy ? progress || 'Saving…' : analysisStatus || analysisNotice || (saving ? 'Saving…' : message))} error={folderMoveError || error || exportError}
       onSave={() => onBackup('zip')}
       exportActions={<ExportActions projectName={projectName} boardName={currentStash?.name.split('/').at(-1) || 'Staging'} images={images} categories={categories} busy={busy} canFolder={canExportFolder} onSorted={onExport} onBoardPng={scope => void saveBoardImage(scope)} exportingImage={!!exportStatus}
@@ -977,11 +990,12 @@ export default function SortingWorkspace({
       onMove={() => setChooserOpen(true)}
       removal={selectedImages.length > 0 && selectedImages.every(image => imageOnScopeBoard(image, scopeId)) ? { label: removalLabel, onRemove: () => removeFromBoard([...selectedIds]) } : undefined}
       onSelectMode={() => setMultiSelect(value => !value)} onCreate={() => void createStash([...selectedIds])}
+      onArrange={canArrange ? mode => void arrangement.arrange(mode) : undefined}
       onInspect={() => { if (selectedImages[0]) onOpenImage(selectedImages[0], { ids: boardImages.map(image => image.id), parentId: scopeId }); }}
       onZoom={setZoom} onFit={fitBoard} onRename={onRenameStash} onMoveFolder={requestFolderMove} currentEmpty={!boardImages.length && !categoryLayout.groups.length} onDelete={deleteEmptyStash} />
     <ImageBrowser scopeId={scopeId} destinationName={currentStash?.name.split('/').at(-1) || 'Staging'} projectId={projectId} images={orderedImages} categories={categories} thumbnails={thumbnails} importedImageIds={importedImageIds}
       onBoardIds={onBoardIds} selectedIds={selectedIds} draggingId={dragging?.id} multiSelect={multiSelect}
-      busy={busy || saving} preparing={preparingOrder} clipEnabled={clipEnabled} order={pileOrder} reversed={reverseOrder} status={analysisStatus || analysisNotice || (analysisProgress.failed > 0 ? `${analysisProgress.failed} previews unavailable` : '')}
+      busy={busy || saving || arrangement.running} preparing={preparingOrder} clipEnabled={clipEnabled} order={pileOrder} reversed={reverseOrder} status={analysisStatus || analysisNotice || (analysisProgress.failed > 0 ? `${analysisProgress.failed} previews unavailable` : '')}
       expanded={browserPanel.expanded} onExpanded={expanded => { if (expanded) closeRandomDraft(); setBrowserPanel(current => ({ ...current, expanded })); }} regionRef={browserRef} onPanel={updateBrowserPanel}
       folderOrderAvailable={folderOrderAvailable} folderOrder={pileOrder === 'folder' ? folderOrder : undefined}
       onOrder={changePileOrder} onReverse={reversePileOrder} onShuffle={shufflePile} onSelect={selectBrowserImage}
@@ -996,6 +1010,7 @@ export default function SortingWorkspace({
       <Board thumbnailCache={thumbnails} key={scopeId || "root"} cards={visibleBoardCards}
         baseCardWidth={CARD_WIDTH} cardLayoutMode="as-is" showSortSelection showCategoryLabels
         instantPositionIds={groupDrag.instantIds}
+        arrangementTransitions={arrangement.transitions}
         dealtCardIds={intake.dealtIds} dealCardOrigins={intake.dealOrigins} allowExternalDrag
         boardBackground={<StashBoardLayer thumbnailCache={thumbnails} groups={visibleGroups} urls={objectUrls} zoom={zoom} busy={busy || saving} hoverId={folderDropHover || hoverCategoryId} pulseId={pulseCategoryId} editingId={editingStashId}
           images={imageById} onImageStart={onStashDragStart} onImageMove={onDragMove} onImageEnd={onDragEnd} onImageDrop={onStashImageDrop} onOpen={navigateStash} onRename={onRenameStash} onFinishNaming={id => setEditingStashId(current => current === id ? null : current)} onRequestMove={requestFolderMove} onDelete={deleteEmptyStash} onMove={moveCategoryGroup} onPreviewMove={previewGroupMove} onCancelMove={resetGroupPreview} />}
@@ -1015,9 +1030,9 @@ export default function SortingWorkspace({
         selectedCardIds={[...selectedIds]} cardCategoryColors={imageColors}  selectionOnly={multiSelect}
         viewScale={zoom} viewCenter={cameraCenter || initialCenter} worldSize={worldSize} panEnabled onViewChange={updateBoardWindow}
         onGestureView={view => { setZoom(view.scale); setCameraCenter({ x: view.centerX, y: view.centerY }); }}
-        boardRef={boardRef} dragEnabled={!busy}
+        boardRef={boardRef} dragEnabled={!busy && !arrangement.running}
         onBringToFront={bringToFront} onSelectCard={selectBoardImage}
-        onClearSelection={clearSelection} onLassoSelect={(ids, append) => { setSelectedIds(current => new Set(append ? [...current, ...ids] : ids)); setSelectedId(ids.at(-1) || null); }}
+        onClearSelection={clearSelection} onLassoSelect={(ids, append) => { selectionOrigin.current = 'board'; setSelectedIds(current => new Set(append ? [...current, ...ids] : ids)); setSelectedId(ids.at(-1) || null); }}
         onOpenPreview={openBoardImage}
         onMoveEnd={onBoardMoveEnd} onDragScreenStart={onDragStart}
         onDragScreenMove={onDragMove} onDragScreenEnd={onDragEnd} />

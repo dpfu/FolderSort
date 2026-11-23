@@ -8,7 +8,7 @@ import { useBoardActions } from './useBoardActions';
 import { restoreStashAnchor, useBoardPreferences } from './useBoardPreferences';
 import { filterBrowserImages, readImageBrowserView, browserGeometry } from './imageBrowserView';
 import { fitBoardView, revealBoardItem } from './stashView';
-import { addImages, createCategory, createProject, listImages, saveImageMetadata, type LibraryImage, type LibraryCategory } from './libraryStore';
+import { addImages, createCategory, createProject, listImages, placeImagesOnBoard, saveImageMetadata, type LibraryImage, type LibraryCategory } from './libraryStore';
 import { usePreviewCount } from './useRootIntake';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -193,4 +193,32 @@ it('distinguishes optimistic acceptance from a failed save and restores durable 
     expect(result.current.saving).toBe(0); expect(result.current.history.current).toBeNull();
     expect(result.current.images).toEqual(initial); expect(errors).toEqual([expect.stringContaining('Storage full')]);
   } finally { spy.mockRestore(); }
+});
+
+it('arrangement records one position-only Undo, ignores repetition and rejects queued or reassigned targets', async () => {
+  const project = await createProject('Arrangement history');
+  await addImages(project.id, [0, 1, 2].map(i => ({ path: `${i}.png`, file: new File(['image'], `${i}.png`, { type: 'image/png' }) })));
+  const imported = await listImages(project.id);
+  await placeImagesOnBoard(project.id, imported.slice(0, 2).map((image, i) => ({ id: image.id, x: 100 + i * 300, y: 300 + i * 100 })));
+  const initial = await listImages(project.id);
+  const onSaved = vi.fn();
+  const { result } = renderHook(() => {
+    const [images, setImages] = React.useState(initial), history = useActionHistory(project.id);
+    const actions = useBoardActions({ projectId: project.id, images, setImages, onSaving: () => {}, onRefresh: async () => setImages(await listImages(project.id)), onMessage: () => {}, onError: () => {}, onSaved, remember: history.remember, invalidateFrom: history.invalidateFrom });
+    return { images, history, actions };
+  });
+  const options = { intent: 'arrange' as const }, targets = imported.slice(0, 2).map((image, i) => ({ id: image.id, x: 200 + i * 184, y: 350 }));
+  act(() => {
+    expect(result.current.actions.place([{ id: imported[2].id, x: 1, y: 1 }], options).status).toBe('unchanged');
+    expect(result.current.actions.place([{ ...targets[0], boardScope: 'other' }], options).status).toBe('unchanged');
+    expect(result.current.actions.place([{ ...targets[0], x: NaN }], options).status).toBe('unchanged');
+  });
+  expect(result.current.history.current).toBeNull();
+  await act(async () => { const edit = result.current.actions.place(targets, options); if (edit.status !== 'accepted') throw new Error('Expected arrangement'); expect(await edit.completion).toEqual({ status: 'saved' }); });
+  expect(result.current.history.current).toMatchObject({ kind: 'layout', label: 'Undo arrangement' });
+  const entry = result.current.history.current!;
+  act(() => { expect(result.current.actions.place(targets, options)).toEqual({ status: 'unchanged' }); });
+  expect(result.current.history.current!.id).toBe(entry.id);
+  expect(onSaved).toHaveBeenCalledOnce();
+  await act(async () => { await entry.restore(); }); expect(await listImages(project.id)).toEqual(initial);
 });

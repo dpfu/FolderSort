@@ -10,6 +10,7 @@ import WorkspaceSelectionActions from './WorkspaceSelectionActions';
 import EmptyStashAction from './EmptyStashAction';
 import { MIN_BOARD_ZOOM } from './stashView';
 import type { LibraryCategory } from './libraryStore';
+import type { Arrangement } from './boardArrangement';
 
 type Props = {
   projectName: string; current?: LibraryCategory; breadcrumbs: LibraryCategory[]; parent?: LibraryCategory;
@@ -22,6 +23,7 @@ type Props = {
   onMove: () => void;
   removal?: { label: string; onRemove: () => void };
   onSelectMode: () => void; onCreate: () => void;
+  onArrange?: (mode: Arrangement) => void;
   onInspect: () => void; onZoom: (zoom: number) => void;
   onFit: () => void; onRename: (id: string, name: string) => Promise<void>;
   currentEmpty: boolean; onDelete: (id: string) => Promise<void>;
@@ -71,7 +73,7 @@ export default function WorkspaceBar(props: Props) {
         </ActionMenu>}
       </nav>}
       tools={<WorkspaceSelectionActions count={props.selectedCount} selectMode={props.selectMode} busy={props.busy} dragging={props.dragging}
-        onSelectMode={props.onSelectMode} onDeselect={props.onDeselect} onMove={props.onMove} onCreate={props.onCreate} removal={props.removal} />}>
+        onSelectMode={props.onSelectMode} onDeselect={props.onDeselect} onMove={props.onMove} onCreate={props.onCreate} removal={props.removal} onArrange={props.onArrange} />}>
       <div className="workspace-index-slot"><ContentIndexBadge enabled={props.clipEnabled} activeOnly onOpen={props.onSettings} /></div>
       <div className="workspace-view-controls" role="group" aria-label="Zoom and fit">
       <ActionMenu label="Board zoom" className="workspace-zoom-menu" trigger={<><span>{Math.round(props.zoom * 100)}%</span><ChevronDown size={14} /></>}>
@@ -107,6 +109,7 @@ export default function WorkspaceBar(props: Props) {
           <p><b>Navigate</b> — pinch with two fingers to zoom and pan. Drag empty board space with one finger. Trackpad pinch also zooms the board. Hold Space and drag to pan with a mouse; Escape exits hand mode.</p>
           <p><b>Browse</b> — filters show project images independently of the open folder. Double-click or double-tap an image to inspect it.</p>
           <p><b>Select</b> — Command-A (macOS) or Ctrl-A (Windows/Linux) selects all images on the focused board or in the filtered browser. Shift-click selects a range in the browser. Command-click (macOS) or Ctrl-click (Windows/Linux) adds or removes individual images. On the board, Shift-click toggles individual images; drag with Select enabled to use the lasso.</p>
+          <p><b>Arrange</b> — select images on the current board, then choose Row, Column or Collage. Only those images move; Undo restores their previous positions.</p>
           <p><b>Actions</b> — right-click an image, folder or empty area for its commands. Use Menu or Shift+F10 from the keyboard. Control-click also opens the menu on macOS.</p>
           <p><b>Create a folder</b> — hold one image over another, then release. Or select images and choose New folder.</p>
           <p><b>Move images</b> — drop onto a folder, or use Move to folder. Moving to the open board puts images in that folder. Drag a folder’s top image out to move it to the current board.</p>

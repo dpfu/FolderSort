@@ -1,10 +1,13 @@
 import { ActionButton } from './UiActions';
+import ArrangeActions from './ArrangeActions';
+import type { Arrangement } from './boardArrangement';
 
 /** Selection swaps actions in one reserved slot; navigation and utilities stay put. */
-export default function WorkspaceSelectionActions({ count, selectMode, busy, dragging, onSelectMode, onDeselect, onMove, onCreate, removal }: {
+export default function WorkspaceSelectionActions({ count, selectMode, busy, dragging, onSelectMode, onDeselect, onMove, onCreate, removal, onArrange }: {
   count: number; selectMode: boolean; busy: boolean; dragging: boolean;
   onSelectMode: () => void; onDeselect: () => void; onMove: () => void; onCreate: () => void;
   removal?: { label: string; onRemove: () => void };
+  onArrange?: (mode: Arrangement) => void;
 }) {
   const selected = count > 0;
   const createLabel = selected ? `Create folder with ${count.toLocaleString()} ${count === 1 ? 'image' : 'images'}` : 'Create folder';
@@ -20,6 +23,7 @@ export default function WorkspaceSelectionActions({ count, selectMode, busy, dra
       title="Select images · Drag a box on the board" aria-pressed={selectMode} disabled={busy || dragging} onClick={onSelectMode}>
       <span className="workspace-action-label">Select</span>
     </ActionButton>}
+    {selected && onArrange && <ArrangeActions busy={busy || dragging} onArrange={onArrange} />}
     <ActionButton key="create" icon="createStash" label={createLabel} className="workspace-selection__create"
       disabled={busy || dragging} onClick={onCreate}>
       <span className="workspace-action-label">New folder</span>

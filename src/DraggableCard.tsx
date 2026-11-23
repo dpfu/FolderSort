@@ -10,6 +10,7 @@ import type { ImageThumbnailCache } from './imageThumbnails';
 import { sameCard } from './cardEquality';
 import { CardPreview } from './CardPreview';
 import { useImageActionPosition } from './useImageActionPosition';
+import type { ArrangementTransition } from './boardArrangement';
 
 const ROTATION_MAX = 2; // degrees
 const RESIZE_EDGE_BAND_PX = 12;
@@ -79,6 +80,7 @@ export interface DraggableCardProps {
   categoryColor?: string;
   categoryDropId?: string;
   instantPosition?: boolean;
+  arrangementTransition?: ArrangementTransition;
   dimmed?: boolean;
   selectionOnly?: boolean;
   dealIn?: boolean;
@@ -119,6 +121,7 @@ function DraggableCardComponent({
   categoryColor,
   categoryDropId,
   instantPosition = false,
+  arrangementTransition,
   dimmed = false,
   selectionOnly = false,
   dealIn = false,
@@ -160,6 +163,18 @@ function DraggableCardComponent({
     x.stop(); y.stop(); x.set(card.x); y.set(card.y);
   }, [mode, instantPosition, card.x, card.y, x, y]);
   const rawRotate = useMotionValue(0);
+  const arrangementAnimation = React.useRef<Animation>();
+  React.useLayoutEffect(() => {
+    if (!arrangementTransition || prefersReducedMotion || !elementRef.current?.animate ||
+      card.x !== arrangementTransition.to.x || card.y !== arrangementTransition.to.y) return;
+    const dx = arrangementTransition.from.x - card.x, dy = arrangementTransition.from.y - card.y;
+    if (!dx && !dy) return;
+    // Independent of Motion's drag transform: only explicit Arrange animates.
+    const animation = elementRef.current.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
+      { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    arrangementAnimation.current = animation;
+    return () => animation.cancel();
+  }, [arrangementTransition, card.x, card.y, prefersReducedMotion]);
   const springRotate = useSpring(rawRotate, { stiffness: 800, damping: 55 });
   const rotate = prefersReducedMotion ? rawRotate : springRotate;
   const dragControls = useDragControls();
@@ -355,7 +370,7 @@ function DraggableCardComponent({
         resizeHotEdge && canResize ? 'isResizeHot' : ''
       } ${
         resizeHotEdge && canResize ? `isResizeHot--${resizeHotEdge}` : ''
-      } ${categoryLabel ? 'isCategorized' : ''} ${appearance === 'browser' ? 'card--browser' : ''} ${dimmed && !isSelected ? 'isDimmed' : ''}`}
+      } ${categoryLabel ? 'isCategorized' : ''} ${appearance === 'browser' ? 'card--browser' : mode === 'sort' ? 'card--image-target' : ''} ${dimmed && !isSelected ? 'isDimmed' : ''}`}
       data-testid={`${testIdPrefix}-${card.id}`}
       data-category-drop-id={categoryDropId}
       data-arriving={arriving || undefined}
@@ -384,6 +399,7 @@ function DraggableCardComponent({
       whileDrag={onDragScreenStart ? undefined : { scale: liftScale * 1.03 }}
       onPointerDown={event => {
         if (event.button !== 0 || contextPointer(event)) return;
+        arrangementAnimation.current?.cancel();
         // A newly added image can be picked up immediately, even mid-arrival.
         if (arriving) { arrivalAnimation.current?.cancel(); setArriving(false); }
         handlePointerDown(event);
@@ -446,6 +462,7 @@ function DraggableCardComponent({
         }
       }}
     >
+      {appearance === 'board' && mode === 'sort' && <span className="card__hit" aria-hidden="true" />}
       <div className="card__surface">
         <CardPreview card={previewCard} onOpenPreview={onOpenPreview} showPreviewButton={mode !== 'setup'} />
 

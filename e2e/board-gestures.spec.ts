@@ -1,5 +1,5 @@
 import type { CDPSession, Page } from '@playwright/test';
-import { createBoardStash } from './menuBar';
+import { createBoardStash, fitBoard } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { addBrowserImages, choosePileOrder } from './pileDock';
 
@@ -134,7 +134,13 @@ test.describe('native board touch', () => {
     const anchors = () => page.evaluate(() => { const key = Object.keys(localStorage).find(key => key.startsWith('folder-sort-board:')); return key ? JSON.parse(localStorage.getItem(key)!).anchors : null; });
     const savedAnchors = await anchors();
     for (const label of ['Move folder Touch stack', 'Top image image-01.svg in folder Touch stack']) {
-      const source = board(page).getByRole('button', { name: label, exact: true }), box = (await source.boundingBox())!, rect = (await board(page).boundingBox())!;
+      // CDP does not scroll a native touch target clear of the persistent intake.
+      await fitBoard(page); await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const source = board(page).getByRole('button', { name: label, exact: true });
+      await expect.poll(() => source.evaluate(element => {
+        const rect = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      })).toBe(true);
+      const box = (await source.boundingBox())!, rect = (await board(page).boundingBox())!;
       const first = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
       await touch(session, page, 'touchStart', [first]); await touch(session, page, 'touchMove', [{ ...first, x: first.x + 12 }]);
       if (label.startsWith('Move')) await expect(page.locator('[data-group-preview]')).toHaveCount(1);

@@ -11,6 +11,7 @@ import { useBoardGestures } from './useBoardGestures';
 import type { GestureCamera } from './boardGestures';
 import { DraggableCard } from './DraggableCard';
 import { getCardDimensions } from './cardLayout';
+import type { ArrangementTransition } from './boardArrangement';
 export interface BoardProps {
   cards: CardData[];
   thumbnailCache?: ImageThumbnailCache;
@@ -21,6 +22,7 @@ export interface BoardProps {
   showCategoryLabels?: boolean;
   cardCategoryColors?: Map<string, string>;
   instantPositionIds?: Set<string>;
+  arrangementTransitions?: ReadonlyMap<string, ArrangementTransition>;
   selectionOnly?: boolean;
   dealtCardIds?: string[];
   dealCardOrigins?: Map<string, { x: number; y: number; delay: number; inPlace?: boolean }>;
@@ -58,6 +60,7 @@ export function Board({
   showCategoryLabels = false,
   cardCategoryColors,
   instantPositionIds,
+  arrangementTransitions,
   selectionOnly = false,
   dealtCardIds,
   dealCardOrigins,
@@ -215,13 +218,17 @@ export function Board({
         return;
       }
 
+      const mounted = new Map(Array.from(boardRef.current?.querySelectorAll<HTMLElement>('[data-testid^="card-"]') || []).map(node => [node.dataset.testid!.slice(5), node]));
       const selectedIds = cards
         .filter((card) => {
           const dims = cardDimsById.get(card.id) || { w: baseCardWidth, h: Math.round(baseCardWidth * (9 / 16)) };
-          const cardMinX = card.x;
-          const cardMaxX = card.x + dims.w;
-          const cardMinY = card.y;
-          const cardMaxY = card.y + dims.h;
+          const image = mounted.get(card.id)?.querySelector('img');
+          const fit = image?.naturalWidth && image.naturalHeight ? Math.min(dims.w / image.naturalWidth, dims.h / image.naturalHeight) : undefined;
+          const width = fit ? image!.naturalWidth * fit : dims.w, height = fit ? image!.naturalHeight * fit : dims.h;
+          const cardMinX = card.x + (dims.w - width) / 2;
+          const cardMaxX = cardMinX + width;
+          const cardMinY = card.y + (dims.h - height) / 2;
+          const cardMaxY = cardMinY + height;
           const intersects = !(cardMaxX < minX || cardMinX > maxX || cardMaxY < minY || cardMinY > maxY);
           return intersects;
         })
@@ -233,7 +240,7 @@ export function Board({
       }
       setLassoRect(null);
     },
-    [baseCardWidth, cardDimsById, cards, lassoRect, onClearSelection, onLassoSelect]
+    [baseCardWidth, boardRef, cardDimsById, cards, lassoRect, onClearSelection, onLassoSelect]
   );
 
   const handleCanvasPointerCancel = React.useCallback(() => {
@@ -359,6 +366,7 @@ export function Board({
               categoryLabel={showCategoryLabels ? card.meta.tags[0] : undefined}
               categoryColor={cardCategoryColors?.get(card.id)}
               instantPosition={instantPositionIds?.has(card.id)}
+              arrangementTransition={arrangementTransitions?.get(card.id)}
               selectionOnly={selectionOnly}
               dealIn={!!dealtCardIds?.includes(card.id)}
               dealFrom={dealCardOrigins?.get(card.id)}

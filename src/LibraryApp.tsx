@@ -69,7 +69,7 @@ export default function LibraryApp() {
     return found;
   };
   const boardActions = useBoardActions({ projectId: activeId, images, setImages, onRefresh: refresh,
-    onError: setError, onMessage: setMessage, onSaving: setBoardSaves,
+    onError: setError, onSaved: () => setError(''), onMessage: setMessage, onSaving: setBoardSaves,
     remember: history.remember, invalidateFrom: history.invalidateFrom });
 
   const { run, undoRecent, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
