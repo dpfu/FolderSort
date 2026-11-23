@@ -21,6 +21,9 @@ import {
 } from './libraryStore';
 import { planStashAssignments } from './stashPlacement';
 import { readBoardPreferences } from './categoryBoard';
+import { restoreStashAnchor } from './useBoardPreferences';
+import { folderLabel } from './folderLabel';
+import { parentPath } from './stashGeometry';
 
 type Options = {
   library: Pick<
@@ -196,13 +199,15 @@ export function useProjectCommands({
     }
   };
 
-  const createStash = async (ids: string[], parentId: string | null, name?: string) => {
+  const createStash = async (ids: string[], parentId: string | null, name?: string, position?: { x: number; y: number }) => {
     if (!activeId || operations.busy || boardSaves)
       throw new Error('Wait for the board to finish saving.');
     const task = operations.begin('create-folder');
     setError('');
     try {
-      const result = await createStashWithImages(activeId, ids, parentId, name);
+      const result = await createStashWithImages(activeId, ids, parentId, name === undefined ? undefined : folderLabel(name));
+      // Anchor viewer-created folders before refresh can render a fallback tile.
+      if (position) restoreStashAnchor(activeId, result.category.id, position);
       await refresh(activeId);
       setMessage(`Folder created · ${ids.length} ${ids.length === 1 ? 'image' : 'images'}.`);
       history.remember({
@@ -233,7 +238,10 @@ export function useProjectCommands({
     try {
       const previousFolder = (await listCategories(activeId)).find((stash) => stash.id === id);
       const previous = previousFolder?.name;
-      await renameCategory(id, name);
+      if (!previousFolder) throw new Error('Folder not found.');
+      const parent = parentPath(previousFolder.name);
+      const fullName = (parent ? parent + '/' : '') + folderLabel(name);
+      await renameCategory(id, fullName);
       await refresh(activeId);
       if (
         options?.initialNaming &&
@@ -244,7 +252,7 @@ export function useProjectCommands({
           ...current,
           message: `Created ${name.split('/').at(-1)} with ${current.imageCount || 0} ${(current.imageCount || 0) === 1 ? 'image' : 'images'}.`,
         }));
-      } else if (previous && previous !== name) {
+      } else if (previous && previous !== fullName) {
         history.remember({
           projectId: activeId,
           kind: 'rename',

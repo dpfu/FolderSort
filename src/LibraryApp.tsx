@@ -26,6 +26,9 @@ import {
 } from './libraryStore';
 import { proposedSourceCategories, sourceCategoryForPath } from './folderCategories';
 import { readBoardPreferences } from './categoryBoard';
+import { readStashView } from './stashView';
+import { readIntakeView } from './imageIntakeLayout';
+import { reviewFolderPosition } from './reviewFolderPosition';
 import SortingWorkspace from './SortingWorkspace';
 import FolderMoveDialog from './FolderMoveDialog';
 
@@ -103,7 +106,20 @@ export default function LibraryApp() {
     return () => window.cancelAnimationFrame(frame);
   }, [view]);
 
-  const createAndAssign = (image: LibraryImage, name: string) => createStash([image.id], reviewContext?.parentId || null, name);
+  const createAndAssign = (image: LibraryImage, name: string) => {
+    const parentId = reviewContext?.parentId || null;
+    const board = document.querySelector<HTMLElement>('[data-testid="board-root"]');
+    const canvas = board?.querySelector<HTMLElement>('[data-testid="board-canvas"]');
+    const pane = board?.closest<HTMLElement>('.sorting-workspace__board');
+    const scale = canvas ? new DOMMatrix(getComputedStyle(canvas).transform).a : 1;
+    const viewport = readIntakeView(board, pane || board, scale, parentId === null ? 96 : 0);
+    const camera = readStashView(image.projectId).cameras[parentId || 'root'];
+    const point = reviewFolderPosition(image, parentId, viewport, camera);
+    // The viewer follows the board's creation path without triggering the
+    // one-time legacy-folder fit or moving the researcher's camera.
+    try { localStorage.setItem(`folder-sort-board-appearance:${image.projectId}`, '2'); } catch { /* Placement still works in memory. */ }
+    return createStash([image.id], parentId, name, point);
+  };
 
   const create = async (name: string) => run('Creating project…', async () => {
     const project = await createProject(name || 'Untitled project');
@@ -128,7 +144,7 @@ export default function LibraryApp() {
   const viewerImages = reviewContext ? reviewContext.ids.flatMap(id => imageById.get(id) ? [imageById.get(id)!] : []) : images;
   const viewerIndex = selected ? viewerImages.findIndex(image => image.id === selected.id) : -1;
   const undoView: UndoView | undefined = undoAction ? { ...undoAction, busy: busy || boardSaves > 0, onUndo: () => void undoRecent() } : undefined;
-  const viewer = selected ? <ImageViewer key={selected.projectId} image={selected} images={images} index={viewerIndex} total={viewerImages.length} onMove={direction => { const image = viewerImages[viewerIndex + direction]; if (image) setSelected(image); }} categories={categories} busy={busy || boardSaves > 0} undo={undoView} onRememberAction={history.remember} onAssign={(categoryId) => saveAssignments([{ id: selected.id, categoryId }])} onCreateAndAssign={(name) => createAndAssign(selected, name)} onClose={() => setSelected(undefined)} onRemove={() => {
+  const viewer = selected ? <ImageViewer key={`review:${selected.projectId}`} image={selected} images={images} index={viewerIndex} total={viewerImages.length} onMove={direction => { const image = viewerImages[viewerIndex + direction]; if (image) setSelected(image); }} categories={categories} busy={busy || boardSaves > 0} undo={undoView} onRememberAction={history.remember} onAssign={(categoryId) => saveAssignments([{ id: selected.id, categoryId }])} onCreateAndAssign={(name) => createAndAssign(selected, name)} onClose={() => setSelected(undefined)} onRemove={() => {
     void run('Deleting image from project…', async () => {
       const snapshot = await removeImageWithUndo(selected.id);
       if (!snapshot) return;

@@ -153,9 +153,12 @@ function DraggableCardComponent({
     return () => animation.cancel();
   }, []);
   React.useLayoutEffect(() => {
-    if (!instantPosition) return;
+    // Board coordinates are committed positions, not animation targets. In a
+    // zoomed canvas Motion's temporary screen-space drag can differ from them;
+    // springing between the two makes a released photo jump across the board.
+    if (mode !== 'sort' && !instantPosition) return;
     x.stop(); y.stop(); x.set(card.x); y.set(card.y);
-  }, [instantPosition, card.x, card.y, x, y]);
+  }, [mode, instantPosition, card.x, card.y, x, y]);
   const rawRotate = useMotionValue(0);
   const springRotate = useSpring(rawRotate, { stiffness: 800, damping: 55 });
   const rotate = prefersReducedMotion ? rawRotate : springRotate;
@@ -363,7 +366,7 @@ function DraggableCardComponent({
       aria-label={`Card: ${cardLabel}${locationLabel ? `. Current area: ${locationLabel}` : ''}`}
       aria-describedby={isKeyboardInteractive ? keyboardDescriptionId : undefined}
       aria-pressed={mode === 'setup' ? !!isSelected : undefined}
-      style={{ x, y, zIndex: imageAction ? Math.max(card.z || 0, 100001) : card.z, rotate, width: cardW, height: cardH, '--category-color': categoryColor } as MotionStyle}
+      style={{ x, y, zIndex: imageAction ? Math.max(card.z || 0, 100001) : card.z, rotate: onDragScreenStart ? 0 : rotate, width: cardW, height: cardH, '--category-color': categoryColor } as MotionStyle}
       drag={dragEnabled && (mode !== 'sort' || dragArmed)}
       layoutDependency={dragArmed}
       dragControls={dragControls}
@@ -375,10 +378,10 @@ function DraggableCardComponent({
       // Give drag controls a starting position before the first motion value exists.
       initial={dealIn && !dealFrom && !prefersReducedMotion ? { x: card.x, y: card.y + 170, opacity: 0 } : { x: card.x, y: card.y }}
       animate={{ x: card.x, y: card.y, opacity: 1 }}
-      transition={prefersReducedMotion || instantPosition ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 }}
+      transition={prefersReducedMotion || instantPosition || mode === 'sort' ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40, mass: 0.7 }}
       // The image and drag ghost own their shadows. A box shadow here outlines
       // the larger hit area and flashes behind the photo when drag ends.
-      whileDrag={{ scale: liftScale * 1.03 }}
+      whileDrag={onDragScreenStart ? undefined : { scale: liftScale * 1.03 }}
       onPointerDown={event => {
         if (event.button !== 0 || contextPointer(event)) return;
         // A newly added image can be picked up immediately, even mid-arrival.

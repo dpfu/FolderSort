@@ -6,6 +6,7 @@ import { FOLDER_LABELS } from './folderLabels';
 import { imageInCategoryBranch } from './categoryTree';
 import { markFolderNamingPrompted, type LibraryCategory, type LibraryImage } from './libraryStore';
 import type { RenameStash } from './useActionHistory';
+import { folderLabelProblem } from './folderLabel';
 
 type Draft = { name: string; names: string[]; selected: number; edited: boolean };
 export function useFolderNameDraft(
@@ -91,7 +92,7 @@ export function useFolderNameDraft(
     const ticket = session.accept({ supersedeLoading: true });
     if (!ticket) return false;
     try {
-      await rename(folder.id, parent ? `${parent}/${name}` : name);
+      await rename(folder.id, name);
       if (session.resolve(ticket, session.current.data)) session.close(session.current.data);
       return true;
     } catch (cause) {
@@ -104,7 +105,8 @@ export function useFolderNameDraft(
     open,
     saving,
     loading,
-    error: state.notice || journalState.error,
+    labelProblem: folderLabelProblem(state.data.name),
+    error: folderLabelProblem(state.data.name) || state.notice || journalState.error,
     referenceKey,
     save,
     close: () => session.close(session.current.data),

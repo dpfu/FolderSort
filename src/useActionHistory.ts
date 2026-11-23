@@ -16,6 +16,7 @@ export type HistoryEntry = ProjectAction & { id: number };
 /** Only the creation form may group its first name with the creation action. */
 export type RenameStash = (
   id: string,
+  /** Leaf label only. Reparenting is an explicit folder move. */
   name: string,
   options?: { initialNaming?: boolean },
 ) => Promise<void>;

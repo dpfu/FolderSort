@@ -9,6 +9,7 @@ import EmptyStashAction from './EmptyStashAction';
 import { categoryColor, categoryCounts, categoryDepth, emptyStashIds } from './categoryTree';
 import type { LibraryCategory, LibraryImage, LibraryProject } from './libraryStore';
 import './project-screen.css';
+import { folderLabelProblem } from './folderLabel';
 
 type Props = {
   project?: LibraryProject; images: LibraryImage[]; categories: LibraryCategory[];
@@ -29,6 +30,7 @@ export default function ProjectScreen(props: Props) {
   const [dragging, setDragging] = React.useState(false);
   const [newName, setNewName] = React.useState('');
   const [stashName, setStashName] = React.useState(''), [parentId, setParentId] = React.useState('');
+  const nameProblem = folderLabelProblem(stashName), nameErrorId = React.useId();
   const [renaming, setRenaming] = React.useState<LibraryCategory>();
   const [renameName, setRenameName] = React.useState(''), [renameError, setRenameError] = React.useState('');
   const { task: renameTask, running: renamingBusy } = useAsyncTask();
@@ -78,9 +80,10 @@ export default function ProjectScreen(props: Props) {
         <div className="project-stashes__tools"><h2>Folders</h2><ActionMenu label="Export folder structure" icon="export"><StashExportActions projectName={props.project.name} categories={props.categories} images={props.images} busy={props.busy} /></ActionMenu></div>
         <form onSubmit={event => { event.preventDefault(); if (stashName.trim()) void props.onCreateStash(stashName.trim(), parentId || null).then(() => { setStashName(''); setParentId(''); }).catch(() => {}); }}>
           <select aria-label="Parent folder" disabled={props.busy} value={parentId} onChange={event => setParentId(event.target.value)}><option value="">Staging</option>{props.categories.map(stash => <option key={stash.id} value={stash.id}>{stash.name}</option>)}</select>
-          <input aria-label="New folder name" placeholder="Folder name" value={stashName} disabled={props.busy} onChange={event => setStashName(event.target.value)} />
-          <button type="submit" className="library-button library-button--quiet" disabled={props.busy || !stashName.trim()}><Plus size={17} />Create folder</button>
+          <input aria-label="New folder name" aria-invalid={!!nameProblem} aria-describedby={nameProblem ? nameErrorId : undefined} placeholder="Folder name" value={stashName} disabled={props.busy} onChange={event => setStashName(event.target.value)} />
+          <button type="submit" className="library-button library-button--quiet" disabled={props.busy || !stashName.trim() || !!nameProblem}><Plus size={17} />Create folder</button>
         </form>
+        {nameProblem && <p role="alert" id={nameErrorId}>{nameProblem}</p>}
         {props.categories.length > 0 && <div className="project-stashes__list">{props.categories.map(stash => <div key={stash.id} className="project-stashes__row" style={{ '--category-depth': Math.min(5, categoryDepth(stash.name)), '--category-color': categoryColor(stash.name) } as React.CSSProperties}>
           <button type="button" className="project-stashes__open" disabled={props.busy} aria-label={`Open folder ${stash.name}`} onClick={() => props.onOpenStash(stash.id)}><Folder size={16} /><span className="project-stashes__name">{stash.name}</span><span className="project-stashes__count" title="Including subfolders">{counts.get(stash.id) || 0}</span><ChevronRight size={15} /></button>
           <ActionMenu label={`Folder actions for ${stash.name}`}><button type="button" className="action-menu__item" data-close-menu disabled={props.busy} onClick={() => renameStash(stash)}><Pencil size={16} /><span>Rename</span></button>
@@ -107,11 +110,10 @@ export default function ProjectScreen(props: Props) {
     {renaming && <Modal label="Rename folder" className="project-stash-rename" onClose={() => { if (!renamingBusy) setRenaming(undefined); }}>
       <form onSubmit={event => {
         event.preventDefault(); if (props.busy || renamingBusy || !renameName.trim()) return;
-        const parent = renaming.name.includes('/') ? renaming.name.slice(0, renaming.name.lastIndexOf('/') + 1) : '';
         const ticket = renameTask.begin(); if (!ticket) return; setRenameError('');
-        void props.onRenameStash(renaming.id, parent + renameName.trim()).then(() => { if (renameTask.complete(ticket)) setRenaming(undefined); }).catch(cause => { if (renameTask.fail(ticket, cause)) setRenameError(cause instanceof Error ? cause.message : 'Could not rename folder.'); });
-      }}><h2>Rename folder</h2><label>Name<input ref={renameInput} data-modal-autofocus aria-label="Folder name" aria-invalid={!!renameError} aria-describedby={renameError ? 'project-stash-rename-error' : undefined} value={renameName} disabled={props.busy || renamingBusy} onChange={event => { setRenameName(event.target.value); setRenameError(''); }} /></label>
-        {renameError && <p id="project-stash-rename-error" role="alert">{renameError}</p>}<div><button type="button" disabled={renamingBusy} onClick={() => setRenaming(undefined)}>Cancel</button><button type="submit" disabled={props.busy || renamingBusy || !renameName.trim()}>Save</button></div></form>
+        void props.onRenameStash(renaming.id, renameName.trim()).then(() => { if (renameTask.complete(ticket)) setRenaming(undefined); }).catch(cause => { if (renameTask.fail(ticket, cause)) setRenameError(cause instanceof Error ? cause.message : 'Could not rename folder.'); });
+      }}><h2>Rename folder</h2><label>Name<input ref={renameInput} data-modal-autofocus aria-label="Folder name" aria-invalid={!!renameError} aria-describedby={renameError ? 'project-stash-rename-error' : undefined} value={renameName} disabled={props.busy || renamingBusy} onChange={event => { setRenameName(event.target.value); setRenameError(folderLabelProblem(event.target.value) || ''); }} /></label>
+        {renameError && <p id="project-stash-rename-error" role="alert">{renameError}</p>}<div><button type="button" disabled={renamingBusy} onClick={() => setRenaming(undefined)}>Cancel</button><button type="submit" disabled={props.busy || renamingBusy || !renameName.trim() || !!folderLabelProblem(renameName)}>Save</button></div></form>
     </Modal>}
   </main>;
 }

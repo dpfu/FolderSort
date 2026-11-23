@@ -148,6 +148,7 @@ export function Board({
   const pan = useBoardPan({
     enabled: !!worldSize && panEnabled,
     setup: canLasso,
+    selecting: canLasso && selectionOnly,
     boardRef,
     onPanEnd: () => emitCameraView('pan'), onPanMove: allowNativeScroll,
     onBlankClick: onClearSelection,
@@ -163,7 +164,7 @@ export function Board({
       if (event.pointerType === 'touch') return;
       if (event.button !== 0 || contextPointer(event)) return;
       if (!(event.target as Element).hasAttribute('data-board-background')) return;
-      if (worldSize && panEnabled && !event.shiftKey) return;
+      if (worldSize && panEnabled && !event.shiftKey && !selectionOnly) return;
       const point = canvasPoint(event);
       if (!lasso.begin(event.pointerId, { x0: point.x, y0: point.y, x1: point.x, y1: point.y, append: event.shiftKey })) return;
       try {
@@ -179,7 +180,7 @@ export function Board({
         append: event.shiftKey,
       });
     },
-    [canvasPoint, canLasso, panEnabled, worldSize]
+    [canvasPoint, canLasso, panEnabled, worldSize, selectionOnly]
   );
 
   const handleCanvasPointerMove = React.useCallback(

@@ -821,8 +821,7 @@ export default function SortingWorkspace({
       // Commit while companion cards still use immediate Motion positions.
       // Clearing their temporary translate then reveals exactly the dropped
       // layout, rather than starting a second spring from the old positions.
-      if (projected) flushSync(() => onPlaceOnBoard(moves));
-      else onPlaceOnBoard(moves);
+      flushSync(() => onPlaceOnBoard(moves));
     };
     const drop = screenPoint ? dropDecision(id, { kind: 'board' }, screenPoint) : { kind: 'place' as const, point: { x, y } };
     if (drop.kind === 'place') { move(drop.point); return true; }
@@ -949,13 +948,20 @@ export default function SortingWorkspace({
       if (event.defaultPrevented) return;
 
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a' &&
+        !(event.target instanceof Element && event.target.closest('dialog, [role="dialog"], .image-browser'))) {
+        if (busy || saving || dragging || folderDragId || previewDragging) return;
+        event.preventDefault(); selectionOrigin.current = 'board';
+        setSelectedIds(new Set(boardImages.map(image => image.id))); setSelectedId(boardImages.at(-1)?.id || null);
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         if (dragging && dragSourceRef.current instanceof Element) {
           dragSourceRef.current.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: dragPointerId.current, pointerType: dragPointerType.current,
             clientX: dragPointRef.current?.x, clientY: dragPointRef.current?.y }));
         }
-        cancelGrouping(); clearSelection(); setChooserOpen(false);
+        cancelGrouping(); clearSelection(); setMultiSelect(false); setChooserOpen(false);
       }
     }}
     onLoadCapture={(event) => {

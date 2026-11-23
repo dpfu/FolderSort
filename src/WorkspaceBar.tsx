@@ -105,9 +105,9 @@ export default function WorkspaceBar(props: Props) {
         {page === 'similar' && props.similarity}
         {page === 'export' && props.exportActions}
         {page === 'help' && <div className="workspace-help">
-          <p><b>Navigate</b> — pinch with two fingers to zoom and pan. Drag empty board space with one finger. Trackpad pinch also zooms the board.</p>
+          <p><b>Navigate</b> — pinch with two fingers to zoom and pan. Drag empty board space with one finger. Trackpad pinch also zooms the board. Hold Space and drag to pan with a mouse; Escape exits hand mode.</p>
           <p><b>Browse</b> — filters show project images independently of the open folder. Double-click or double-tap an image to inspect it.</p>
-          <p><b>Select</b> — Shift-click selects a range in the browser. Command-click (macOS) or Ctrl-click (Windows/Linux) adds or removes individual images. On the board, Shift-click toggles individual images; drag with Select enabled to use the lasso.</p>
+          <p><b>Select</b> — Command-A (macOS) or Ctrl-A (Windows/Linux) selects all images on the focused board or in the filtered browser. Shift-click selects a range in the browser. Command-click (macOS) or Ctrl-click (Windows/Linux) adds or removes individual images. On the board, Shift-click toggles individual images; drag with Select enabled to use the lasso.</p>
           <p><b>Actions</b> — right-click an image, folder or empty area for its commands. Use Menu or Shift+F10 from the keyboard. Control-click also opens the menu on macOS.</p>
           <p><b>Create a folder</b> — hold one image over another, then release. Or select images and choose New folder.</p>
           <p><b>Move images</b> — drop onto a folder, or use Move to folder. Moving to the open board puts images in that folder. Drag a folder’s top image out to move it to the current board.</p>

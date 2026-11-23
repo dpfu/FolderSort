@@ -23,11 +23,19 @@ Use **Staging** for the working board of unsorted images and top-level folders. 
 
 Folders match nesting, exclusive membership and exported directories. Collections suggests images could belong to multiple groups; stacks describes only the overlapping preview. Opening, moving images and moving the folder tile remain distinct actions. Their Undo labels are **Undo image move** and **Undo folder move** respectively.
 
+User-entered names are single leaf labels. `/`, `\`, control characters and `.`/`..` show inline validation and keep the form editable; names are never silently substituted or interpreted as nesting. Rename derives the existing parent from the current stored folder. Imports, backups and internal subtree moves retain the existing path format.
+
+Command-A/Ctrl-A selects images in the focused area: current board membership, or the filtered image browser. Text inputs retain native Select All. Select mode draws a lasso on blank-board drag; Space-drag and the middle button still pan. Escape clears selection and exits Select mode. Escape, blur and modifier commands release Space hand mode. Board image moves commit directly to their dropped world coordinates; the image-shaped ghost supplies drag feedback, and saved positions do not spring after release.
+
+Folder-tile action menus use native popovers where available: they keep a readable size outside the transformed canvas and fit inside the window, retaining their DOM/tab order. Selecting Rename must not scroll the board to an offscreen scaled menu item. Browsers without popover support retain the existing disclosure.
+
 The vocabulary changes affect display copy. Filename ordering separately uses the filename alone, as requested; original paths remain intact. Existing names, identifiers, database keys, discriminants, algorithm versions, saved order values, backup/JSON/CSV schemas and legacy export filenames are retained. Markdown prose and board-image captions use the current vocabulary.
 
 ## Workspace
 
 The single-image reviewer fills the screen and opens its **Move to folder** panel on the right. Folder names assign only the displayed image; chevrons expand the hierarchy without changing the board. **Images** counts direct members; Staging excludes images still Waiting. Search narrows destinations, not the captured review queue. New folder creates and assigns in the original board's folder context. **Next after move** is optional and remembered per project; it advances only after the save succeeds, and Undo returns to the moved image and restores its exact previous location.
+
+A reviewer-created folder replaces its source's saved position when the image is on that parent board. For a Waiting image or an image from another board, it appears in the visible parent-board view; when unmounted, the saved parent camera supplies a deterministic fallback. The new tile is anchored before refresh, without moving other items or automatically fitting/panning the board. Creation Undo restores the image's previous membership and exact position.
 
 The reviewer's **Key** column contains dotted green add controls for unassigned shortcuts and beige keycaps for assigned letters, numbers or symbols. Click a keycap and press a printable key; duplicate bindings are rejected with the existing destination shown. Escape clears only the shortcut being edited, while Tab, blur or clicking outside cancels editing. Elsewhere Escape closes the reviewer. Navigation keys, typing fields and browser commands retain their normal behavior. Shortcuts act only while focus is inside the reviewer, with no Keyboard shortcuts checkbox. Bindings use stable folder IDs, survive rename/nesting and reload, and remain per-project presentation preferences outside project records and export schemas. Shortcut changes share Undo with image moves. Original-image context menus remain native.
 
