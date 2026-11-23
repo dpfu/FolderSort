@@ -219,7 +219,7 @@ export default function SortingWorkspace({
   const analysis = useImageAnalysis(images);
   const { metadata, progress: analysisProgress } = analysis;
   const content = useContentIndex();
-  const { revision: clipRevision, search: searchContent, setInteracting: clipInteraction } = content;
+  const { revision: clipRevision, setInteracting: clipInteraction } = content;
   React.useEffect(() => () => clipInteraction(false), [clipInteraction]);
 
   const currentStash = categories.find(stash => stash.id === scopeId);
@@ -1022,12 +1022,6 @@ export default function SortingWorkspace({
             disabled={!canFindSimilar || busy || saving || matching} images={imageById} urls={objectUrls} thumbnailCache={thumbnails} portal={workspaceRef.current}
             board={boardRef} pane={boardPaneRef} positions={suggestionPositions} groups={categoryLayout.groups} zoom={zoom}
             onPreview={(method, count) => findSimilarImages(selectedImages[0].id, method, count, true, false)}
-            onSearch={async (query, count) => {
-              const referenceId = selectedImages[0].id;
-              const candidates = similarityCandidates(imagesRef.current, scopeId, new Set([referenceId]), false)
-                .filter(image => !imageOnScopeBoard(image, scopeId));
-              return (await searchContent(candidates.map(image => image.id), query, count)).map(match => ({ ...match, referenceId }));
-            }}
             onAdd={acceptSimilarPreview} onPlace={placePreview} onHover={previewHover}
             onMethod={changeSimilarityMethod} onThumbnails={previewThumbnails} /></BoardImageActions>,
         } : undefined}

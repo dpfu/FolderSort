@@ -1,7 +1,7 @@
 import { saveProject } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { mockClipInference } from './clipFixtures';
-import { backToProject, navigateOverview, openBoardActions, openWorkspaceExport } from './menuBar';
+import { backToProject, navigateOverview, openBoardActions, openBrowserFilters, openWorkspaceExport } from './menuBar';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
 import type { Page } from '@playwright/test';
@@ -26,27 +26,21 @@ async function seed(page: Page) {
   await starter.getByRole('spinbutton').fill('1'); await starter.getByRole('button', { name: 'Add 1 image', exact: true }).click();
   await idle(page); await expect(board(page).locator('.card[data-arriving]')).toHaveCount(0); await board(page).locator('.card').click();
 }
-test('text search keeps drafts temporary, accepts exact positions, and rejects late results', async ({ page }) => {
-  await seed(page); const before = await records(page), camera = await page.getByTestId('board-canvas').boundingBox();
+test('suggestions omit text search while filename filters remain available', async ({ page }) => {
+  await seed(page);
   await page.getByRole('button', { name: 'Show related image suggestions', exact: true }).click();
-  await controls(page).getByRole('combobox', { name: 'Suggestion method' }).selectOption('text');
-  const search = controls(page).getByRole('searchbox', { name: 'Search images by subject' });
-  await expect(page.locator('[data-suggestion-preview]')).toHaveCount(0);
-  await search.fill('slow handshakes'); await search.press('Enter'); await search.fill('other'); await search.press('Enter');
-  await expect(page.locator('[data-suggestion-preview]')).toHaveCount(3); await expect(controls(page)).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('[data-suggestion-preview] img').first()).toHaveAttribute('alt', /^other-/);
-  await controls(page).getByRole('combobox', { name: 'Number of suggestions' }).selectOption('2');
-  await expect(page.locator('[data-suggestion-preview]')).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => (window as any).clipSearches.every((search: any) => search.done))).toBe(true);
-  await expect(page.locator('[data-suggestion-preview]')).toHaveCount(2);
-  expect(await page.locator('[data-suggestion-preview] img').evaluateAll(elements => elements.every(element => element.getAttribute('alt')?.startsWith('other-')))).toBe(true);
-  const planned = await page.locator('[data-suggestion-preview]').evaluateAll(elements => elements.map(element => ({ id: (element as HTMLElement).dataset.suggestionPreview, x: parseInt((element as HTMLElement).style.left), y: parseInt((element as HTMLElement).style.top) })));
-  expect((await records(page)).images).toEqual(before.images);
-  await controls(page).getByRole('button', { name: 'Add 2', exact: true }).click(); await idle(page);
-  const after = await records(page);
-  for (const item of planned) expect(after.images.find(image => image.id === item.id)).toMatchObject({ boardX: item.x, boardY: item.y, rootOnBoard: true });
-  expect(await page.getByTestId('board-canvas').boundingBox()).toEqual(camera);
-  await page.getByRole('button', { name: 'Undo add images', exact: true }).click(); await idle(page); expect((await records(page)).images).toEqual(before.images);
+  const method = controls(page).getByRole('combobox', { name: 'Suggestion method' });
+  await expect(method.locator('option')).toHaveText(['Subject', 'Color']);
+  await expect(controls(page).getByRole('searchbox')).toHaveCount(0);
+  await method.selectOption('color');
+  await expect(controls(page)).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('[data-suggestion-preview]')).toHaveCount(3);
+  await controls(page).getByRole('button', { name: 'Close similar image suggestions', exact: true }).click();
+  await openBrowserFilters(page);
+  await page.getByRole('searchbox', { name: 'Find images', exact: true }).fill('other-');
+  const browser = page.getByRole('region', { name: 'Image browser', exact: true });
+  await expect(browser.locator('.card')).toHaveCount(5);
+  expect(await browser.locator('.card').evaluateAll(cards => cards.every(card => card.getAttribute('aria-label')?.startsWith('Card: other-')))).toBe(true);
 });
 
 test('untitled creation takes no focus; first entry offers names, keyboard saves, Undo and backup retain naming state', async ({ page }) => {
@@ -70,7 +64,7 @@ test('untitled creation takes no focus; first entry offers names, keyboard saves
   expect(JSON.parse(await zip.file('project.json')!.async('string')).categories[0]).toMatchObject({ unnamed: true, namingPrompted: true });
 });
 
-test('disabled CLIP permits manual naming and hides text search; explicit names never prompt', async ({ page }) => {
+test('disabled CLIP permits manual naming and color suggestions; explicit names never prompt', async ({ page }) => {
   await seed(page); await backToProject(page); await page.getByRole('switch', { name: 'Subject similarity', exact: true }).uncheck();
   await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click();
   await board(page).locator('.card').click();
@@ -80,7 +74,7 @@ test('disabled CLIP permits manual naming and hides text search; explicit names 
   await expect(page.getByRole('button', { name: 'Name this folder', exact: true })).toHaveCount(0);
   await navigateOverview(page); await page.getByRole('button', { name: 'Open folder Untitled folder', exact: true }).click(); await idle(page); await expect(naming(page)).toHaveCount(0);
   await board(page).locator('.card').click(); await page.getByRole('button', { name: 'Show related image suggestions' }).click();
-  await expect(controls(page).getByRole('combobox', { name: 'Suggestion method' }).locator('option[value=text]')).toHaveCount(0);
+  await expect(controls(page).getByRole('combobox', { name: 'Suggestion method' }).locator('option')).toHaveText(['Color']);
   await page.keyboard.press('Escape'); await openBoardActions(page); // Ordinary folder actions still work.
   await expect(page.getByRole('button', { name: 'Project settings', exact: true })).toBeVisible();
 });

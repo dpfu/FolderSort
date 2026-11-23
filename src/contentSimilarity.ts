@@ -14,16 +14,9 @@ export type ClipJob =
   | { kind: 'cache'; images: Array<{ id: string; clip: ContentAnalysis }> }
   | { kind: 'order'; ids: string[] }
   | { kind: 'similar'; candidates: string[]; references: string[]; limit: number }
-  | { kind: 'search'; candidates: string[]; query: string; limit: number }
   | { kind: 'labels'; references: string[]; labels: string[]; limit: number };
 export type LabelMatch = { label: string; score: number };
 export type ClipResult = ContentAnalysis | string[] | ContentMatch[] | LabelMatch[] | null;
-
-/** Text and images share the same normalized, checkpoint-specific vector space. */
-export function textMatches(candidates: EmbeddedImage[], query: Float32Array, limit: number): ContentMatch[] {
-  return candidates.map(image => ({ id: image.id, referenceId: '', distance: 1 - Math.max(-1, Math.min(1, dot(image.vector, query))) }))
-    .sort((a, b) => a.distance - b.distance).slice(0, Math.max(0, limit));
-}
 
 /** Mean cosine similarity gives every readable folder image equal influence. Scores are not probabilities. */
 export function labelMatches(images: EmbeddedImage[], labels: Array<{ label: string; vector: Float32Array }>, limit: number): LabelMatch[] {

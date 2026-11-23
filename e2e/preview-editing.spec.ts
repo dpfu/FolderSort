@@ -29,7 +29,6 @@ async function open(page: Page, method: string) {
     await pane(page).locator('.card').first().click();
     await page.getByRole('button', { name: 'Show related image suggestions', exact: true }).click();
     await controls(page).getByRole('combobox', { name: 'Suggestion method' }).selectOption(method);
-    if (method === 'text') { await controls(page).getByRole('searchbox').fill('images'); await controls(page).getByRole('searchbox').press('Enter'); }
     await expect(controls(page)).toHaveAttribute('aria-busy', 'false');
   }
   await expect(cells(page)).toHaveCount(3);
@@ -65,7 +64,7 @@ async function blankPoint(page: Page) {
   });
 }
 
-for (const method of ['random', 'color', 'clip', 'text']) test(`${method} previews toggle inclusion, keep slots and add only retained images`, async ({ page }, testInfo) => {
+for (const method of ['random', 'color', 'clip']) test(`${method} previews toggle inclusion, keep slots and add only retained images`, async ({ page }, testInfo) => {
   if (method === 'color') await page.setViewportSize({ width: 1920, height: 1080 });
   await seed(page); await open(page, method); const original = await slots(page), before = await records(page);
   await page.getByTestId('suggestion-' + original[1].id).click();
@@ -151,7 +150,7 @@ test('a direct preview drop uses the open folder and exact pointer coordinates',
   await expect.poll(() => slots(page)).toEqual(original); expect(await records(page)).toEqual(before);
 });
 
-test('quantity changes preserve choices; changing search cancels a live thumbnail drag and resets inclusion', async ({ page }) => {
+test('quantity changes preserve choices; changing method cancels a live thumbnail drag and resets inclusion', async ({ page }) => {
   await seed(page); await open(page, 'color'); const original = await slots(page), before = await records(page);
   await page.getByTestId('suggestion-' + original[1].id).getByRole('checkbox').uncheck();
   const chosen = await slots(page), quantity = controls(page).getByRole('combobox', { name: 'Number of suggestions' });
@@ -162,10 +161,8 @@ test('quantity changes preserve choices; changing search cancels a live thumbnai
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2 + 8);
   await expect(page.locator('[data-preview-drag-ghost]')).toBeVisible();
-  await controls(page).getByRole('combobox', { name: 'Suggestion method' }).selectOption('text');
+  await controls(page).getByRole('combobox', { name: 'Suggestion method' }).selectOption('clip');
   await expect(page.locator('[data-preview-drag-ghost]')).toHaveCount(0); await page.mouse.up();
-  const search = controls(page).getByRole('searchbox'); await search.fill('slow first'); await search.press('Enter');
-  await search.fill('other'); await search.press('Enter');
   await expect(controls(page)).toHaveAttribute('aria-busy', 'false'); await expect(cells(page)).toHaveCount(3);
   expect((await slots(page)).every(slot => slot.included)).toBe(true); expect(await records(page)).toEqual(before);
 });

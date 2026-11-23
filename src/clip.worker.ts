@@ -1,4 +1,4 @@
-import { CLIP_MODEL, CLIP_REVISION, CLIP_DIMENSIONS, contentMatches, contentOrder, textMatches, labelMatches, normalizeVector, packVector, unpackVector, type ClipJob, type ClipProgress, type EmbeddedImage } from './contentSimilarity';
+import { CLIP_MODEL, CLIP_REVISION, CLIP_DIMENSIONS, contentMatches, contentOrder, labelMatches, normalizeVector, packVector, unpackVector, type ClipJob, type ClipProgress, type EmbeddedImage } from './contentSimilarity';
 import { AutoProcessor, AutoTokenizer, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, RawImage, env, type Tensor } from '@huggingface/transformers';
 
 // Use hardware acceleration when available, otherwise a single CPU thread. Both
@@ -138,11 +138,6 @@ self.onmessage = async (event: MessageEvent<ClipJob & { requestId: number }>) =>
     else if (job.kind === 'cache') { for (const image of job.images) vectors.set(image.id, unpackVector(image.clip)); }
     else if (job.kind === 'order') result = contentOrder(embedded(job.ids));
     else if (job.kind === 'similar') result = contentMatches(embedded(job.candidates), embedded(job.references), job.limit);
-    else if (job.kind === 'search') {
-      stage = 'text';
-      const query = job.query.trim();
-      result = query ? textMatches(embedded(job.candidates), (await encodeTexts([query]))[0], job.limit) : [];
-    }
     else if (job.kind === 'labels') {
       stage = 'text';
       const labels = [...new Set(job.labels)].slice(0, 160);
