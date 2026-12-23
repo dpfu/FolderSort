@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listCategories, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
+import { renameCategory, getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listCategories, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
 import { parseBackup } from './projectManifest';
 
 const image = { id: 'one', path: 'one.png', file: 'images/one/one.png', mime: 'image/png', size: 1, addedAt: 1, categoryId: null };
@@ -107,7 +107,26 @@ it('exports waiting, staged and assigned originals exactly once, reserving speci
   expect(folders.has('_Unsorted (2)')).toBe(true);
   expect(await files.get('_Unsorted/waiting.png')!.text()).toBe('waiting');
   expect(await files.get('_Staging/staged.png')!.text()).toBe('staged');
-  expect(await files.get('assignments.csv')!.text()).toContain('"assigned.png","_Staging/Child","_Staging (2)/Child/assigned.png"');
+  const parent = (await listCategories(project.id)).find(folder => folder.name === '_Staging')!;
+  const id = (path: string) => images.find(image => image.path === path)!.id;
+  const header = 'original_path,category,exported_path,image_id,status,folder_id,parent_folder_id';
+  expect(await files.get('assignments.csv')!.text()).toBe([
+    header,
+    `"assigned.png","_Staging/Child","_Staging (2)/Child/assigned.png","${id('assigned.png')}","assigned","${collision.id}","${parent.id}"`,
+    `"staged.png","","_Staging/staged.png","${id('staged.png')}","staged","",""`,
+    `"waiting.png","","_Unsorted/waiting.png","${id('waiting.png')}","waiting","",""`,
+    '',
+  ].join('\r\n'));
+
+  // Rename a parent and move a waiting image into it. Existing IDs stay fixed.
+  await renameCategory(parent.id, 'News, "local"');
+  await assignImageCategories(project.id, [{ id: id('waiting.png'), categoryId: parent.id }]);
+  const before = await listImages(project.id);
+  await exportSortedDirectory(project.id, directory());
+  const csv = await files.get('assignments.csv')!.text();
+  expect(csv).toContain(`"assigned.png","News, ""local""/Child","News, _local_/Child/assigned.png","${id('assigned.png')}","assigned","${collision.id}","${parent.id}"`);
+  expect(csv).toContain(`"waiting.png","News, ""local""","News, _local_/waiting.png","${id('waiting.png')}","assigned","${parent.id}",""`);
+  expect(await listImages(project.id)).toEqual(before);
 });
 it.each(['images', 'meta'])('rolls back a synchronous %s write failure during backup restore', async storeName => {
   const before = await listProjects(), db = await (await import('./libraryDatabase')).database;

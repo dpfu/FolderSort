@@ -84,7 +84,12 @@ test('Keep subfolders preserves exact assignments and sorted ZIP separates equiv
   await expect(page.getByRole('status').filter({ hasText: 'Project imported and saved locally.' })).toBeVisible();
   await button(page, 'Export project').click();
   const result = await JSZip.loadAsync(await download(page, 'Export images (ZIP)'), { checkCRC32: true });
-  const rows = (await result.file('assignments.csv')!.async('string')).trimEnd().split('\r\n').slice(1);
+  const [header, ...rows] = (await result.file('assignments.csv')!.async('string')).trimEnd().split('\r\n');
+  expect(header).toBe('original_path,category,exported_path,image_id,status,folder_id,parent_folder_id');
+  const saved = await JSZip.loadAsync(await download(page, 'Save project'));
+  const manifest: { categories: { id: string; name: string }[]; images: { id: string; path: string }[] } =
+    JSON.parse(await saved.file('project.json')!.async('string'));
+  const ids = new Map(manifest.categories.map(folder => [folder.name, folder.id]));
   expect(rows).toHaveLength(files.length);
   const destinations = new Set<string>();
   for (const { path, data } of files) {
@@ -92,7 +97,11 @@ test('Keep subfolders preserves exact assignments and sorted ZIP separates equiv
     const prefix = `"${path}","${folder}","`;
     const row = rows.find(line => line.startsWith(prefix));
     expect(row).toBeDefined();
-    const destination = row!.slice(prefix.length, -1);
+    const [destination, imageId, status, folderId, parentId] = row!.slice(prefix.length, -1).split('","');
+    expect(imageId).toBe(manifest.images.find(image => image.path === path)!.id);
+    expect(status).toBe('assigned');
+    expect(folderId).toBe(ids.get(folder));
+    expect(parentId).toBe(ids.get(folder.split('/').slice(0, -1).join('/')) ?? '');
     expect(await result.file(destination)!.async('string')).toBe(data);
     destinations.add(destination.normalize('NFC').toLowerCase());
   }

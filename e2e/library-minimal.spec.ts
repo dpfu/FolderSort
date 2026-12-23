@@ -612,7 +612,7 @@ test('keeps a child inside its parent when category names collide as folder name
   await sortedExport(page);
   const sorted = await JSZip.loadAsync(await fs.readFile(await (await downloadPromise).path()));
   const csv = await sorted.file('assignments.csv')!.async('string');
-  const rows = csv.trim().split('\r\n').slice(1).map((line) => line.match(/^"([^"]*)","([^"]*)","([^"]*)"$/)!.slice(1));
+  const rows = csv.trim().split('\r\n').slice(1).map((line) => line.slice(1, -1).split('","'));
   const parentImage = rows.find((row) => row[0] === 'a.png')![2];
   const childImage = rows.find((row) => row[0] === 'b.png')![2];
   expect(childImage.startsWith(`${parentImage.slice(0, parentImage.lastIndexOf('/'))}/Child/`)).toBe(true);
@@ -791,6 +791,15 @@ test('opens an existing version-one library after the category-store upgrade', a
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Earlier library' })).toBeVisible();
+  const before = await savedImages(page);
+  const downloading = page.waitForEvent('download');
+  await sortedExport(page);
+  const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
+  expect(await zip.file('assignments.csv')!.async('string')).toContain('"old.png","","_Staging/old.png","old-image","staged","",""');
+  expect(await zip.file('_Staging/old.png')!.async('nodebuffer')).toEqual(Buffer.from([1, 2, 3]));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Earlier library' })).toBeVisible();
+  expect(await savedImages(page)).toEqual(before);
   await openProjectImage(page, 'old.png');
   await expect(page.locator('.image-review__title small')).toHaveText('Staging');
   await closeProjectImage(page);

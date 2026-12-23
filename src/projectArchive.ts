@@ -67,7 +67,13 @@ export async function exportProjectDirectory(projectId: string, folder: FileSyst
   await writeToDirectory(folder, 'project.json', new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
 }
 
-type SortedFile = { image: LibraryImage; category: string; exportedPath: string };
+type SortedFolder = { id: string; name: string; parentId: string; path: string };
+type SortedFile = {
+  image: LibraryImage;
+  folder?: SortedFolder;
+  status: 'waiting' | 'staged' | 'assigned';
+  exportedPath: string;
+};
 type SortedSnapshot = { files: SortedFile[]; folders: string[] };
 
 function safeSegment(segment: string): string {
@@ -79,15 +85,15 @@ function safeSegment(segment: string): string {
 const outputKey = (path: string) => path.normalize('NFC').toLowerCase().normalize('NFC');
 
 function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): SortedSnapshot {
-  const categoryById = new Map(categories.map((category) => [category.id, category.name]));
   const usedPaths = new Set<string>(['_unsorted', '_staging', 'assignments.csv']);
-  const outputFolder = new Map<string, string>();
-  const folderByCategoryName = new Map<string, string>();
+  const folderById = new Map<string, SortedFolder>();
+  const folderByCategoryName = new Map<string, SortedFolder>();
   for (const category of [...categories].sort((a, b) =>
     a.name.split('/').length - b.name.split('/').length || compareNames(a.name, b.name))) {
     const parts = category.name.split('/');
     const parentName = parts.slice(0, -1).join('/').toLocaleLowerCase();
-    const parentFolder = folderByCategoryName.get(parentName);
+    const parent = folderByCategoryName.get(parentName);
+    const parentFolder = parent?.path;
     const base = safeSegment(parts.at(-1)!);
     let candidate = parentFolder ? `${parentFolder}/${base}` : base;
     let suffix = 2;
@@ -96,30 +102,38 @@ function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): Sor
       candidate = parentFolder ? `${parentFolder}/${last}` : last;
     }
     usedPaths.add(outputKey(candidate));
-    outputFolder.set(category.id, candidate);
-    folderByCategoryName.set(category.name.toLocaleLowerCase(), candidate);
+    const folder = { id: category.id, name: category.name, parentId: parent?.id ?? '', path: candidate };
+    folderById.set(folder.id, folder);
+    folderByCategoryName.set(folder.name.toLocaleLowerCase(), folder);
   }
-  const files = images.map((image) => {
-    const category = image.categoryId ? categoryById.get(image.categoryId) || '' : '';
-    const folder = image.categoryId ? outputFolder.get(image.categoryId) || '_Unsorted' : image.rootOnBoard === false ? '_Unsorted' : '_Staging';
+  const files = images.map((image): SortedFile => {
+    const folder = image.categoryId ? folderById.get(image.categoryId) : undefined;
+    if (image.categoryId && !folder) throw new Error(`Missing folder for ${image.path}. Reload the project and try again.`);
+    // Older local records without rootOnBoard are on Staging.
+    const status = folder ? 'assigned' : image.rootOnBoard === false ? 'waiting' : 'staged';
+    const destination = folder?.path ?? (status === 'waiting' ? '_Unsorted' : '_Staging');
     const originalName = safeSegment(image.path.split('/').at(-1) || 'image');
     const dot = originalName.lastIndexOf('.');
     const stem = dot > 0 ? originalName.slice(0, dot) : originalName;
     const extension = dot > 0 ? originalName.slice(dot) : '';
     let filename = originalName;
     let suffix = 2;
-    while (usedPaths.has(outputKey(`${folder}/${filename}`))) filename = `${stem} (${suffix++})${extension}`;
-    const exportedPath = `${folder}/${filename}`;
+    while (usedPaths.has(outputKey(`${destination}/${filename}`))) filename = `${stem} (${suffix++})${extension}`;
+    const exportedPath = `${destination}/${filename}`;
     usedPaths.add(outputKey(exportedPath));
-    return { image, category, exportedPath };
+    return { image, folder, status, exportedPath };
   });
-  return { files, folders: ['_Unsorted', '_Staging', ...outputFolder.values()] };
+  return { files, folders: ['_Unsorted', '_Staging', ...Array.from(folderById.values(), folder => folder.path)] };
 }
 
 function assignmentsCsv(files: SortedFile[]): string {
   const cell = (value: string) => `"${value.replaceAll('"', '""')}"`;
-  return ['original_path,category,exported_path', ...files.map(({ image, category, exportedPath }) =>
-    [image.originalPath ?? image.path, category, exportedPath].map(cell).join(','))].join('\r\n') + '\r\n';
+  const header = 'original_path,category,exported_path,image_id,status,folder_id,parent_folder_id';
+  const rows = files.map(({ image, folder, exportedPath, status }) => [
+    image.originalPath ?? image.path, folder?.name ?? '', exportedPath,
+    image.id, status, folder?.id ?? '', folder?.parentId ?? '',
+  ].map(cell).join(','));
+  return [header, ...rows, ''].join('\r\n');
 }
 
 async function sortedSnapshot(projectId: string): Promise<SortedSnapshot> {

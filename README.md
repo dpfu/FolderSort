@@ -36,3 +36,19 @@ Once the app has loaded, both board PNG exports work offline.
 Folder Sort checks originals locally in the background, including images outside the current view and projects with CLIP disabled. Expand the preview warning on the project screen or in the image browser to see the file paths. The project total includes these files. Unsupported files and duplicate paths skipped during import are counted separately.
 
 A missing preview can reflect browser support or a damaged file. Check the original before removing it. Folder Sort keeps the original bytes and assignments in saved projects and exports. Reopening the project retries failed checks.
+
+### Comparing assignments over time
+
+Both sorted exports include one `assignments.csv` row per image. Read it as UTF-8 CSV and keep identifiers as text.
+
+| Column | Meaning |
+| --- | --- |
+| `original_path` | Source path. Two recovered images can share a path. |
+| `category` | Full folder path in the project, including the original spelling. |
+| `exported_path` | Location in this export, including any suffix added to prevent a filename collision. |
+| `image_id` | Image record in the local project. Use this to compare repeated exports. |
+| `status` | `waiting` in the unsorted queue, `staged` on Staging, or `assigned` in a folder. |
+| `folder_id` | Assigned folder, blank for waiting and staged images. |
+| `parent_folder_id` | Immediate parent of the assigned folder, blank for top-level folders and unassigned images. |
+
+The IDs already exist in browser storage. They survive reloads, folder renames and moves within that project. Opening a saved file creates an independent project with fresh IDs. A newly imported replacement also has a different image ID, even if it uses the same filename.
