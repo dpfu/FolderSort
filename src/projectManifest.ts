@@ -1,5 +1,5 @@
 import type { LibraryCategory, LibraryImage, ProjectSettingsData } from './imageStore';
-import { cleanRelativePath, cleanCategoryName } from './imageStore';
+import { cleanRelativePath, storedCategoryName } from './imageStore';
 import { isVisualAnalysis } from './imageAnalysis';
 import { isContentAnalysis } from './contentSimilarity';
 import { parseProjectWorkspace, type ProjectWorkspace } from './projectWorkspace';
@@ -40,14 +40,14 @@ export function parseBackup(raw: string): ParsedBackup {
     if (!category || typeof category.id !== 'string' || !/^[\w-]+$/.test(category.id) ||
         categoryIds.has(category.id) || typeof category.name !== 'string' ||
         typeof category.createdAt !== 'number' || !Number.isFinite(category.createdAt) || category.createdAt < 0) throw new Error('Invalid folder record');
-    const cleanName = cleanCategoryName(category.name);
+    storedCategoryName(category.name);
     if (category.layoutInitialized !== undefined && typeof category.layoutInitialized !== 'boolean') throw new Error('Invalid folder layout');
     if ([category.unnamed, category.namingPrompted].some(value => value !== undefined && typeof value !== 'boolean')) throw new Error('Invalid folder naming state');
     // Older exports can contain leading/trailing spaces. They are valid saved
     // labels, including in parent prefixes; preserve them exactly so importing
     // never silently reparents a child or merges two distinct legacy folders.
     // Canonical separators, traversal checks and reserved names still apply.
-    if (cleanName !== category.name.trim() || categoryNames.has(category.name.toLocaleLowerCase())) throw new Error('Invalid folder name');
+    if (categoryNames.has(category.name.toLocaleLowerCase())) throw new Error('Invalid folder name');
     categoryIds.add(category.id);
     categoryNames.add(category.name.toLocaleLowerCase());
   }

@@ -258,8 +258,14 @@ export function cleanCategoryName(value: string): string {
   return name;
 }
 
-export async function createCategory(projectId: string, name: string, reuseExisting = false): Promise<LibraryCategory> {
-  const cleanName = cleanCategoryName(name);
+/** Stored paths include exact source labels. UI input is trimmed at the leaf only. */
+export function storedCategoryName(value: string): string {
+  if (cleanCategoryName(value) !== value.trim()) throw new Error('Invalid folder name');
+  return value;
+}
+
+export async function createCategory(projectId: string, name: string, mode: 'create' | 'source' = 'create'): Promise<LibraryCategory> {
+  const cleanName = mode === 'source' ? storedCategoryName(name) : cleanCategoryName(name);
   const db = await database;
   if (!(await db.get('projects', projectId))) throw new Error('Project not found');
   const tx = db.transaction('categories', 'readwrite');
@@ -267,7 +273,7 @@ export async function createCategory(projectId: string, name: string, reuseExist
   const match = existing.find(category => category.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase());
   if (match) {
     await tx.done;
-    if (reuseExisting) return match;
+    if (mode === 'source') return match;
     throw new Error('A folder with this name already exists.');
   }
   const additions: LibraryCategory[] = [];
@@ -291,7 +297,7 @@ export async function createCategory(projectId: string, name: string, reuseExist
 }
 
 export async function renameCategory(id: string, name: string, naming?: Pick<LibraryCategory, 'unnamed' | 'namingPrompted'>): Promise<LibraryCategory> {
-  const cleanName = cleanCategoryName(name);
+  const cleanName = storedCategoryName(name);
   const db = await database;
   const category = await db.get('categories', id);
   if (!category) throw new Error('Folder not found.');

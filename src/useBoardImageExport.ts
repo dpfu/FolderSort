@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useAsyncTask } from './useAsyncTask';
 import { useTimedValue } from './useTimedValue';
 import { download, safeFilename } from './download';
-import type { BoardExportScope, BoardSnapshot } from './boardExport';
+// The first export must work even when the loaded app has gone offline.
+import { exportBoardPng, type BoardExportScope, type BoardSnapshot } from './boardExport';
 
 export function useBoardImageExport(
   projectName: string,
@@ -25,7 +26,6 @@ export function useBoardImageExport(
     setNotice('');
     setStatus('Preparing board PNG…');
     try {
-      const { exportBoardPng } = await import('./boardExport');
       const result = await exportBoardPng(data, controller.signal, (done, total) => {
         if (task.owns(ticket))
           setStatus(`Saving board PNG… ${done.toLocaleString()} / ${total.toLocaleString()}`);

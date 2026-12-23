@@ -1,4 +1,4 @@
-import { addImages, cleanRelativePath, createCategory, isImageFile, listCategories, listImages, type IncomingImage } from './imageStore';
+import { addImages, cleanRelativePath, storedCategoryName, createCategory, isImageFile, listCategories, listImages, type IncomingImage } from './imageStore';
 import { proposedSourceCategories, sourceCategoryForPath } from './folderCategories';
 
 /** Only new, supported originals may introduce source-folder stashes. */
@@ -15,16 +15,26 @@ export async function importImages(projectId: string, incoming: IncomingImage[],
   }
   const assignments = new Map<string, string>();
   if (keepFolders && images.length) {
-    const categories = await listCategories(projectId);
-    for (const name of proposedSourceCategories(images)) {
-      if (!categories.some(category => category.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-        categories.push(await createCategory(projectId, name, true));
+    const names = proposedSourceCategories(images);
+    // Check implicit parent folders as well, before creating any part of the tree.
+    for (const name of names) {
+      const parts = name.split('/');
+      if (parts.some(part => ['', '.', '..'].includes(part.trim())) || parts[0].trim().toLowerCase() === '_unassigned') {
+        throw new Error('A source folder has an empty or reserved name. Rename it or choose Start unsorted.');
       }
+      storedCategoryName(name);
+    }
+    const folders = new Map((await listCategories(projectId)).map(folder => [folder.name.toLocaleLowerCase(), folder.id]));
+    for (const name of names) {
+      const key = name.toLocaleLowerCase();
+      if (!folders.has(key)) folders.set(key, (await createCategory(projectId, name, 'source')).id);
     }
     for (const image of images) {
-      const name = sourceCategoryForPath(image.path)?.toLocaleLowerCase();
-      const category = categories.find(category => category.name.toLocaleLowerCase() === name);
-      if (category) assignments.set(image.path, category.id);
+      const name = sourceCategoryForPath(image.path);
+      if (!name) continue;
+      const folderId = folders.get(name.toLocaleLowerCase());
+      if (!folderId) throw new Error('Could not match the source folder for ' + image.path);
+      assignments.set(image.path, folderId);
     }
   }
   const skipped = duplicates + unsupported;

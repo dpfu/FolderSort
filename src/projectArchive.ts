@@ -74,9 +74,13 @@ function safeSegment(segment: string): string {
   return segment.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/g, '').trim() || 'Untitled';
 }
 
+// Compare destination names independently of locale. Preserve the actual spelling
+// for the archive, the CSV and parent lookup in the source hierarchy.
+const outputKey = (path: string) => path.normalize('NFC').toLowerCase().normalize('NFC');
+
 function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): SortedSnapshot {
   const categoryById = new Map(categories.map((category) => [category.id, category.name]));
-  const usedFolders = new Set<string>(['_unsorted', '_staging', 'assignments.csv']);
+  const usedPaths = new Set<string>(['_unsorted', '_staging', 'assignments.csv']);
   const outputFolder = new Map<string, string>();
   const folderByCategoryName = new Map<string, string>();
   for (const category of [...categories].sort((a, b) =>
@@ -87,15 +91,14 @@ function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): Sor
     const base = safeSegment(parts.at(-1)!);
     let candidate = parentFolder ? `${parentFolder}/${base}` : base;
     let suffix = 2;
-    while (usedFolders.has(candidate.toLocaleLowerCase())) {
+    while (usedPaths.has(outputKey(candidate))) {
       const last = `${base} (${suffix++})`;
       candidate = parentFolder ? `${parentFolder}/${last}` : last;
     }
-    usedFolders.add(candidate.toLocaleLowerCase());
+    usedPaths.add(outputKey(candidate));
     outputFolder.set(category.id, candidate);
     folderByCategoryName.set(category.name.toLocaleLowerCase(), candidate);
   }
-  const usedFiles = new Set<string>();
   const files = images.map((image) => {
     const category = image.categoryId ? categoryById.get(image.categoryId) || '' : '';
     const folder = image.categoryId ? outputFolder.get(image.categoryId) || '_Unsorted' : image.rootOnBoard === false ? '_Unsorted' : '_Staging';
@@ -105,9 +108,9 @@ function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): Sor
     const extension = dot > 0 ? originalName.slice(dot) : '';
     let filename = originalName;
     let suffix = 2;
-    while (usedFiles.has(`${folder}/${filename}`.toLocaleLowerCase()) || usedFolders.has(`${folder}/${filename}`.toLocaleLowerCase())) filename = `${stem} (${suffix++})${extension}`;
+    while (usedPaths.has(outputKey(`${folder}/${filename}`))) filename = `${stem} (${suffix++})${extension}`;
     const exportedPath = `${folder}/${filename}`;
-    usedFiles.add(exportedPath.toLocaleLowerCase());
+    usedPaths.add(outputKey(exportedPath));
     return { image, category, exportedPath };
   });
   return { files, folders: ['_Unsorted', '_Staging', ...outputFolder.values()] };
@@ -216,7 +219,8 @@ export async function importProjectFiles(
 
 export async function importProjectZip(file: File): Promise<LibraryProject> {
   let zip: JSZip;
-  try { zip = await JSZip.loadAsync(file); }
+  // Validate the archive before reading the manifest or writing any project data.
+  try { zip = await JSZip.loadAsync(file, { checkCRC32: true }); }
   catch { throw new Error('Could not open this project file. It may be damaged or incomplete. Try the original file or another backup.'); }
   const manifest = zip.file('project.json');
   if (!manifest) throw new Error(zip.file('assignments.csv') ? 'This ZIP is an image export. Extract it and use Add folder, or open a saved project file.' : 'Choose a saved project (.sortboard) or a project backup ZIP.');

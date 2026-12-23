@@ -163,3 +163,38 @@ it('recovers duplicate paths after validating each original asset and reserving 
     expect(await (await getImageBlob(row.id))!.text()).toBe(String(i));
   }
 });
+
+it('reserves equivalent Unicode names across nested folders, files and the CSV on disk', async () => {
+  const project = await createProject('Unicode');
+  const one = await createCategory(project.id, 'Café/Print');
+  const two = await createCategory(project.id, 'Cafe\u0301/Print');
+  await createCategory(project.id, 'Café/Print/É.png');
+  const paths = ['é.png', 'e\u0301.png', 'third.png', 'fourth.png', 'other/é.png'];
+  await addImages(project.id, paths.map(path => ({ path, file: new File([path], 'test.png', { type: 'image/png' }) })));
+  const records = await listImages(project.id);
+  await assignImageCategories(project.id, records.map(row => ({ id: row.id, categoryId:
+    row.path === 'fourth.png' ? two.id : row.path === 'other/é.png' ? null : one.id })));
+  const names = new Map<string, string>(), files = new Map<string, Blob>();
+  const claim = (path: string, type: string) => {
+    const key = path.normalize('NFC').toLowerCase();
+    const previous = names.get(key);
+    if (previous && (previous !== path || type === 'file')) throw new Error('Colliding output ' + path);
+    names.set(key, path);
+  };
+  const directory = (prefix = ''): FileSystemDirectoryHandle => ({
+    getDirectoryHandle: async (name: string) => { claim(prefix + name, 'directory'); return directory(prefix + name + '/'); },
+    getFileHandle: async (name: string) => {
+      claim(prefix + name, 'file');
+      return { createWritable: async () => ({ write: async (blob: Blob) => { files.set(prefix + name, blob); }, close: async () => {} }) };
+    },
+  }) as unknown as FileSystemDirectoryHandle;
+  await exportSortedDirectory(project.id, directory());
+  expect(files.size).toBe(6);
+  const csv = await files.get('assignments.csv')!.text();
+  for (const [path, blob] of files) {
+    if (path === 'assignments.csv') continue;
+    const original = await blob.text();
+    const folder = original === 'fourth.png' ? two.name : original === 'other/é.png' ? '' : one.name;
+    expect(csv).toContain(`"${original}","${folder}","${path}"`);
+  }
+});
