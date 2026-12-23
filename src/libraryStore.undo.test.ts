@@ -56,3 +56,30 @@ describe('recovering moves, category removal and deletion', () => {
     expect(await listImages(project.id)).toHaveLength(2);
   });
 });
+
+it('keeps a replacement and restores the deleted image under a free name in its original folder', async () => {
+  const { project, images } = await fixture();
+  const removed = await removeImageWithUndo(images[0].id);
+  await addImages(project.id, ['a.png', 'a (2).png'].map(path => ({
+    path, file: new File(['replacement'], path, { type: 'image/png' }),
+  })));
+  await restoreRemovedImage(removed!);
+  const saved = await listImages(project.id);
+  expect(saved).toHaveLength(4);
+  expect(saved.find(row => row.id === images[0].id)).toEqual({ ...images[0], path: 'a (3).png', originalPath: 'a.png' });
+  expect(await (await getImageBlob(images[0].id))!.text()).toBe('original a');
+  expect(await (await getImageBlob(saved.find(row => row.path === 'a.png')!.id))!.text()).toBe('replacement');
+});
+
+it('repairs previously duplicated local records once without changing their IDs', async () => {
+  const { project, images } = await fixture();
+  const db = await (await import('./libraryDatabase')).database;
+  await db.put('images', { ...images[1], path: images[0].path }, images[1].id);
+  const repaired = await listImages(project.id);
+  expect(repaired.map(row => row.path).sort()).toEqual(['a (2).png', 'a.png']);
+  for (const row of repaired) {
+    expect(row.id).toBeOneOf(images.map(image => image.id));
+    expect(await db.get('images', row.id)).toEqual(row);
+  }
+  expect(await listImages(project.id)).toEqual(repaired);
+});

@@ -1,3 +1,4 @@
+import { recoverDuplicatePaths } from './imagePaths';
 import { compareNames } from './sortNames';
 import JSZip from 'jszip';
 import { nanoid } from 'nanoid';
@@ -115,7 +116,7 @@ function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): Sor
 function assignmentsCsv(files: SortedFile[]): string {
   const cell = (value: string) => `"${value.replaceAll('"', '""')}"`;
   return ['original_path,category,exported_path', ...files.map(({ image, category, exportedPath }) =>
-    [image.path, category, exportedPath].map(cell).join(','))].join('\r\n') + '\r\n';
+    [image.originalPath ?? image.path, category, exportedPath].map(cell).join(','))].join('\r\n') + '\r\n';
 }
 
 async function sortedSnapshot(projectId: string): Promise<SortedSnapshot> {
@@ -172,7 +173,9 @@ export async function importProjectFiles(
       writtenCategories.push(id);
     }
     // Validate all referenced assets before exposing the new project in the list.
-    for (const image of backup.images) {
+    // Distinct IDs have independent, validated asset locations. Read the
+    // old file reference even when its working name needs a suffix.
+    for (const image of recoverDuplicatePaths(backup.images)) {
       const blob = await readAsset(image.file);
       if (!blob || blob.size !== image.size) throw new Error(`Missing or changed original: ${image.path}`);
       const id = nanoid();
@@ -181,7 +184,9 @@ export async function importProjectFiles(
       await commitTransaction(tx, async () => {
         // ZIP entries have no MIME type; preserve the declared image type for SVG decoding.
         await tx.objectStore('assets').put(blob.type === image.mime ? blob : blob.slice(0, blob.size, image.mime), id);
-        await tx.objectStore('images').put(normalizeFolderImage({ id, projectId: project.id, path: image.path, mime: image.mime, size: image.size, addedAt: image.addedAt,
+        await tx.objectStore('images').put(normalizeFolderImage({ id, projectId: project.id, path: image.path,
+          ...(image.originalPath !== undefined ? { originalPath: image.originalPath } : {}),
+          mime: image.mime, size: image.size, addedAt: image.addedAt,
           categoryId: image.categoryId ? categoryIds.get(image.categoryId)! : null,
           placement: image.placement, boardX: image.boardX, boardY: image.boardY, rootOnBoard: image.rootOnBoard, ...(image.stashOrder !== undefined ? { stashOrder: image.stashOrder } : {}),
           ...(image.boardScope !== undefined ? { boardScope: image.boardScope ? categoryIds.get(image.boardScope)! : null } : {}),

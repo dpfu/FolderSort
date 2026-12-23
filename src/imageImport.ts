@@ -18,7 +18,7 @@ export async function importImages(projectId: string, incoming: IncomingImage[],
     const categories = await listCategories(projectId);
     for (const name of proposedSourceCategories(images)) {
       if (!categories.some(category => category.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-        categories.push(await createCategory(projectId, name));
+        categories.push(await createCategory(projectId, name, true));
       }
     }
     for (const image of images) {

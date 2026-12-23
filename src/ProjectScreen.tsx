@@ -40,6 +40,7 @@ export default function ProjectScreen(props: Props) {
   const emptyIds = React.useMemo(() => emptyStashIds(props.images, props.categories), [props.images, props.categories]);
   const assigned = props.images.filter(image => !!image.categoryId).length;
   const total = props.images.length;
+  const recovered = props.images.filter(image => image.originalPath !== undefined);
   const renameStash = (stash: LibraryCategory) => {
     setRenameName(stash.name.split('/').at(-1)!); setRenameError(''); setRenaming(stash);
   };
@@ -56,6 +57,11 @@ export default function ProjectScreen(props: Props) {
         <span><strong>{(total - assigned).toLocaleString()}</strong> unsorted</span>
         <span><strong>{props.categories.length.toLocaleString()}</strong> {props.categories.length === 1 ? 'folder' : 'folders'}</span>
       </div>
+      {recovered.length > 0 && <details className="project-screen__status">
+        <summary>View renamed files — {recovered.length} {recovered.length === 1 ? 'duplicate path' : 'duplicate paths'} in this project</summary>
+        <p>Folder Sort kept each original. The assignments CSV preserves the original paths. Save a new project file to keep these names.</p>
+        {recovered.map(image => <div key={image.id} style={{ overflowWrap: 'anywhere' }}>{image.originalPath} → {image.path}</div>)}
+      </details>}
       <div className="project-screen__entry">
         <button type="button" className="library-button" aria-label="Open sorting workspace" disabled={props.busy || !total} onClick={props.onOpen}><LayoutDashboard size={18} />Open board</button>
         <button type="button" className="library-button library-button--quiet" aria-label="Explore project images" disabled={props.busy || !total} onClick={props.onBrowse}><GalleryVerticalEnd size={18} />Browse images</button>

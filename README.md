@@ -16,3 +16,9 @@ npm run dev
 Use **Save project** to download a `.sortboard` file and **Open project** to continue in another browser or device. It includes original images, folders, board positions, saved views, browser preferences and sorting shortcuts. Existing project backup ZIPs still open.
 
 Use **Export** for original images arranged in folders with an assignments CSV, board PNGs, or the folder structure as Markdown/JSON. These are research outputs; the `.sortboard` file is the resumable project.
+
+### Duplicate paths
+
+Adding the same relative path again skips it, including overlapping imports in two tabs. If you delete an image, import a replacement at that path and undo the deletion, Folder Sort keeps both. The replacement keeps its name and the restored image gets a free name such as `case (2).svg`.
+
+Older projects with repeated paths are recovered when opened. The first entry keeps its path. Each additional image keeps its own original bytes, folder and position. Expand the duplicate path notice on the project screen to see the new names. The assignments CSV retains the source path in `original_path`. Save a new project file to take the recovered names with you.

@@ -5,13 +5,15 @@ import { parseBackup } from './projectManifest';
 
 const image = { id: 'one', path: 'one.png', file: 'images/one/one.png', mime: 'image/png', size: 1, addedAt: 1, categoryId: null };
 const manifest = { format: 'folder-sort-project', version: 2, name: 'Backup', categories: [], images: [image] };
-it('rejects non-finite, fractional and duplicate backup records before reading assets or writing a project', async () => {
+it('rejects non-finite values, fractional sizes, duplicate IDs and invalid asset references before reading assets or writing a project', async () => {
   const before = await listProjects(), read = vi.fn(async () => new Blob(['a']));
   const invalid = [
     JSON.stringify(manifest).replace('"size":1', '"size":1e400'),
     JSON.stringify({ ...manifest, images: [{ ...image, size: 1.5 }] }),
     JSON.stringify(manifest).replace('"addedAt":1', '"addedAt":1e400'),
-    JSON.stringify({ ...manifest, images: [image, { ...image, id: 'two', file: 'images/two/one.png' }] }),
+    JSON.stringify({ ...manifest, images: [image, image] }),
+    JSON.stringify({ ...manifest, images: [image, { ...image, id: 'two' }] }),
+    JSON.stringify({ ...manifest, images: [{ ...image, originalPath: '../one.png' }] }),
     JSON.stringify({ ...manifest, images: [{ ...image, path: '../one.png' }] }),
     JSON.stringify({ ...manifest, categories: [{ id: 'stash', name: 'Stash', createdAt: -1 }] }),
   ];
@@ -141,4 +143,23 @@ it('restores SVG MIME types from the manifest and decodes older untyped restores
   expect((await getImageBlob(record.id))!.type).toBe('image/svg+xml');
   expect(await (await getImageBlob(record.id))!.text()).toBe(svg);
   expect((await db.get('assets', record.id))!.type).toBe('application/octet-stream');
+});
+
+it('recovers duplicate paths after validating each original asset and reserving later names', async () => {
+  const records = ['one', 'two', 'three', 'four'].map((id, i) => {
+    const name = i === 3 ? 'one (2).png' : 'one.png';
+    return { ...image, id, path: 'Study.v1/' + name, file: 'images/' + id + '/' + name, boardX: i, boardY: 40 };
+  });
+  const raw = JSON.stringify({ ...manifest, images: records });
+  const before = await listProjects();
+  await expect(importProjectFiles(async () => raw, async path =>
+    path === records[1].file ? undefined : new Blob(['a']))).rejects.toThrow('Missing or changed original');
+  expect(await listProjects()).toEqual(before);
+  const read = vi.fn(async (path: string) => new Blob([String(records.findIndex(row => row.file === path))]));
+  const project = await importProjectFiles(async () => raw, read);
+  const rows = (await listImages(project.id)).sort((a, b) => a.boardX! - b.boardX!);
+  expect(rows.map(row => row.path)).toEqual(['Study.v1/one.png', 'Study.v1/one (3).png', 'Study.v1/one (4).png', 'Study.v1/one (2).png']);
+  for (const [i, row] of rows.entries()) {
+    expect(await (await getImageBlob(row.id))!.text()).toBe(String(i));
+  }
 });

@@ -38,3 +38,21 @@ it('creates source stashes only for novel supported paths and reports distinct s
   expect(after.find(record => record.id === result.ids[0])).toMatchObject({ path: 'Collection/New/b.png', categoryId: stashes[0].id });
   expect(progress.at(-1)).toEqual([4, 4]);
 });
+
+it('commits overlapping imports once per project even when both read the same initial paths', async () => {
+  const project = await createProject('Two tabs');
+  const batch = ['a', 'b', 'c'].map(name => image(`Study/Print/${name}.png`));
+  const results = await Promise.all([
+    importImages(project.id, [...batch, image('Study/first.png')], true),
+    importImages(project.id, [...batch, image('Study/second.png')], true),
+  ]);
+  expect(results[0].added + results[1].added).toBe(5);
+  expect(results[0].duplicates + results[1].duplicates).toBe(3);
+  const folders = await listCategories(project.id);
+  expect(folders.map(folder => folder.name)).toEqual(['Print']);
+  const saved = await listImages(project.id);
+  expect(saved).toHaveLength(5);
+  expect(saved.filter(row => row.categoryId === folders[0].id)).toHaveLength(3);
+  expect(new Set(saved.map(row => row.path)).size).toBe(5);
+  for (const row of saved) expect(await (await getImageBlob(row.id))!.text()).toBe(`original ${row.path}`);
+});

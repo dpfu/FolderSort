@@ -52,7 +52,6 @@ export function parseBackup(raw: string): ParsedBackup {
     categoryNames.add(category.name.toLocaleLowerCase());
   }
   const ids = new Set<string>();
-  const paths = new Set<string>();
   for (const image of images) {
     if (!image || typeof image.id !== 'string' || !/^[\w-]+$/.test(image.id) || ids.has(image.id) ||
         typeof image.path !== 'string' || typeof image.file !== 'string' ||
@@ -81,8 +80,10 @@ export function parseBackup(raw: string): ParsedBackup {
         (typeof image.fileModifiedAt !== 'number' || !Number.isFinite(image.fileModifiedAt) || Math.abs(image.fileModifiedAt) > 8.64e15)) {
       throw new Error('Invalid image file date');
     }
-    if (cleanRelativePath(image.path) !== image.path || paths.has(image.path)) throw new Error('Invalid or duplicate image path');
-    paths.add(image.path);
+    if (cleanRelativePath(image.path) !== image.path) throw new Error('Invalid image path');
+    if (image.originalPath !== undefined && (typeof image.originalPath !== 'string' || cleanRelativePath(image.originalPath) !== image.originalPath)) {
+      throw new Error('Invalid original image path');
+    }
     if (cleanRelativePath(image.file) !== `images/${image.id}/${image.path.split('/').at(-1)}`) {
       throw new Error('Invalid image asset path');
     }
