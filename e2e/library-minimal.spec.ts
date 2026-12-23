@@ -1,3 +1,4 @@
+import { test as storageTest } from './persistentFixtures';
 import { saveProject } from './menuBar';
 import { acceptSuggestionPreview } from './menuBar';
 import { showImageBrowser } from './menuBar';
@@ -1133,7 +1134,7 @@ test('touch suggestions use automatic CLIP preparation and preview exact additio
   } finally { await context.close(); }
 });
 
-test('can choose color while the contextual CLIP add is still downloading', async ({ page }) => {
+storageTest('can choose color while the contextual CLIP add is still downloading', async ({ page }) => {
   await mockClipInference(page, false, 2000);
   await page.goto('/');
   await importSimilarityFixtures(page);
@@ -1145,8 +1146,24 @@ test('can choose color while the contextual CLIP add is still downloading', asyn
   await page.getByRole('button', { name: 'Show related image suggestions' }).click();
   const preview = page.getByRole('region', { name: 'Similar image suggestions' });
   await expect(preview).toHaveAttribute('aria-busy', 'true');
-  await acceptSuggestionPreview(page, 'color');
+  await preview.getByRole('combobox', { name: 'Suggestion method' }).selectOption('color');
+  await expect(preview).toHaveAttribute('aria-busy', 'false');
+  const planned = await board.locator('[data-suggestion-preview]').evaluateAll(nodes => nodes.map(node => {
+    const card = node as HTMLElement;
+    return { id: card.dataset.suggestionPreview!, boardX: parseInt(card.style.left), boardY: parseInt(card.style.top) };
+  }));
+  expect(planned).toHaveLength(3);
+  await preview.getByRole('button', { name: 'Add 3', exact: true }).click();
+  // Fixed suggestion slots can extend beyond the virtualized board.
+  await expect.poll(async () => {
+    const saved = await savedImages(page);
+    const folder = saved.find(image => image.path === 'a-source.png')?.categoryId;
+    return !!folder && planned.every(point => saved.some(image => image.id === point.id &&
+      image.categoryId === folder && image.boardX === point.boardX && image.boardY === point.boardY));
+  }).toBe(true);
+  await fitBoard(page);
   await expect(board.locator('.card--sort')).toHaveCount(4);
+  for (const { id } of planned) await expect(page.getByTestId('card-' + id)).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Show related image suggestions' })).toBeDisabled();
   await expect.poll(() => page.evaluate(() => (window as unknown as { clipCounts: { embeds: number } }).clipCounts.embeds)).toBeGreaterThan(0);
 });

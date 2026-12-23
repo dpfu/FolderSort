@@ -13,6 +13,7 @@ import MenuBar from './MenuBar';
 import ProjectScreen from './ProjectScreen';
 import { effectiveBrowserWidth, readImageBrowserView } from './imageBrowserView';
 import ProjectSettings from './ProjectSettings';
+import { PreviewChecks } from './PreviewChecks';
 import { ContentIndexProvider } from './ContentIndex';
 import { ActionButton } from './UiActions';
 import './project-shell.css';
@@ -167,7 +168,9 @@ export default function LibraryApp() {
   const movingFolder = categories.find(folder => folder.id === movingFolderId);
   const folderMoveDialog = movingFolder && <FolderMoveDialog key={movingFolder.id} folder={movingFolder} categories={categories} busy={busy || boardSaves > 0}
     onChoose={id => moveFolder(movingFolder.id, id)} onClose={() => setMovingFolderId(null)} />;
-  const projectSession = (children: React.ReactNode) => <ContentIndexProvider key={activeId || 'empty'} images={scopedIndexImages} enabled={!!active && projectClipEnabled(active)}>{children}</ContentIndexProvider>;
+  const projectSession = (children: React.ReactNode) => <ContentIndexProvider key={activeId || 'empty'} images={scopedIndexImages} enabled={!!active && projectClipEnabled(active)}>
+    <PreviewChecks images={scopedIndexImages}>{children}</PreviewChecks>
+  </ContentIndexProvider>;
 
   if (active && view !== 'library') return projectSession(<>
     <SortingWorkspace key={active.id} projectId={active.id} projectName={active.name} clipEnabled={projectClipEnabled(active)} onSettings={() => setSettingsOpen(true)} images={images} categories={categories} busy={busy} saving={boardSaves > 0} thumbnailCache={thumbnails} progress={progress} message={message} error={error} canExportFolder={canExportFolder}

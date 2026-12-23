@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Play, ZoomIn } from 'lucide-react';
+import { ImageOff, Play, ZoomIn } from 'lucide-react';
 import type { CardData } from './types';
 import { formatDurationLabel } from './media';
 
@@ -8,9 +8,10 @@ export interface CardPreviewProps {
   className?: string;
   onOpenPreview?: (cardId: string) => void;
   showPreviewButton?: boolean;
+  previewFailed?: boolean;
 }
 
-export function CardPreview({ card, className = '', onOpenPreview, showPreviewButton = true }: CardPreviewProps) {
+export function CardPreview({ card, className = '', onOpenPreview, showPreviewButton = true, previewFailed }: CardPreviewProps) {
   const durationLabel = React.useMemo(() => formatDurationLabel(card.meta.durationSec), [card.meta.durationSec]);
   const isVideo = card.kind === 'video';
   const isImage = card.kind === 'image';
@@ -20,6 +21,8 @@ export function CardPreview({ card, className = '', onOpenPreview, showPreviewBu
   return (
     <div className={`cardPreview ${isText ? 'cardPreview--text' : ''} ${isVideo ? 'cardPreview--video' : ''} ${className}`.trim()}>
       {isImage && card.src ? <img className="cardPreview__img" src={card.src} alt="" decoding="async" draggable={false} /> : null}
+
+      {isImage && !card.src && previewFailed && <span className="cardPreview__missing"><ImageOff size={20} aria-hidden="true" />No preview</span>}
 
       {isImage && onOpenPreview && showPreviewButton ? <button className="cardPreview__imageInspect" type="button" aria-label={`Enlarge ${card.meta.name || 'image'}`} title="Enlarge image"
         onPointerDown={event => event.stopPropagation()}

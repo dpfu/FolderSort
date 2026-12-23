@@ -629,6 +629,7 @@ export async function saveImageMetadata(projectId: string, patches: Array<ImageM
     const image = await tx.store.get(patch.id);
     if (!image || image.projectId !== projectId) continue;
     await tx.store.put({ ...image,
+      ...(patch.previewChecked ? { previewChecked: true as const } : {}),
       ...(patch.visual ? { visual: patch.visual } : {}),
       ...(patch.clip ? { clip: patch.clip, clipSkipped: undefined } : {}),
       ...(patch.clipSkipped ? { clipSkipped: patch.clipSkipped } : {}),

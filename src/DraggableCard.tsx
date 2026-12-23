@@ -464,7 +464,7 @@ function DraggableCardComponent({
     >
       {appearance === 'board' && mode === 'sort' && <span className="card__hit" aria-hidden="true" />}
       <div className="card__surface">
-        <CardPreview card={previewCard} onOpenPreview={onOpenPreview} showPreviewButton={mode !== 'setup'} />
+        <CardPreview card={previewCard} previewFailed={thumbnailCache?.failed.has(card.id)} onOpenPreview={onOpenPreview} showPreviewButton={mode !== 'setup'} />
 
         {categoryLabel ? <span className="card__categoryLabel" title={categoryTitle || categoryLabel}>{categoryLabel.split('/').at(-1)}</span> : null}
         {isSelected && mode === 'sort' && <span className="card__selectedMark" aria-hidden="true">✓</span>}

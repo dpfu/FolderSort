@@ -23,7 +23,7 @@ async function backupSnapshot(projectId: string): Promise<{ backup: BackupV2; im
     name: project.name,
     settings: { clipEnabled: projectClipEnabled(project) },
     categories: categories.map(({ projectId: _projectId, ...category }) => category),
-    images: images.map(({ projectId: _projectId, ...image }) => ({ ...image, file: backupPath(image) })),
+    images: images.map(({ projectId: _projectId, previewChecked: _previewChecked, ...image }) => ({ ...image, file: backupPath(image) })),
     workspace: captureProjectWorkspace(projectId, new Set(categories.map(folder => folder.id)), new Set(images.map(image => image.id))),
   };
   return { backup, images };

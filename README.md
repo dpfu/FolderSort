@@ -30,3 +30,9 @@ Folder Sort checks the ZIP checksums in project files before importing them. If 
 **Keep subfolders** preserves spaces at the edges of source labels. For sorted ZIP and folder exports, Folder Sort assigns distinct destination names when spelling, capitalization or Unicode normalization would cause a collision. Use `assignments.csv` to match original paths and folder labels to the exported files.
 
 Once the app has loaded, both board PNG exports work offline.
+
+### Unavailable previews
+
+Folder Sort checks originals locally in the background, including images outside the current view and projects with CLIP disabled. Expand the preview warning on the project screen or in the image browser to see the file paths. The project total includes these files. Unsupported files and duplicate paths skipped during import are counted separately.
+
+A missing preview can reflect browser support or a damaged file. Check the original before removing it. Folder Sort keeps the original bytes and assignments in saved projects and exports. Reopening the project retries failed checks.

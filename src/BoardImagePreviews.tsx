@@ -16,8 +16,8 @@ type PreviewActions = { onView?: (id: string) => void; onAddOne?: (id: string, p
 type Point = { x: number; y: number };
 export type PreviewDrop = (id: string, point: Point, anchor: Point) => Promise<boolean>;
 
-function PreviewPhoto({ slot, index, image, url, source, disabled, zoom, onToggle, onDrop, onHover, updateFrame, onView, onAddOne, onMoveOne }: PreviewActions & {
-  slot: PreviewSlot<PreviewItem>; index: number; image?: LibraryImage; url?: string; source?: string; disabled: boolean; zoom: number;
+function PreviewPhoto({ slot, index, image, url, failed, source, disabled, zoom, onToggle, onDrop, onHover, updateFrame, onView, onAddOne, onMoveOne }: PreviewActions & {
+  slot: PreviewSlot<PreviewItem>; index: number; image?: LibraryImage; url?: string; failed?: boolean; source?: string; disabled: boolean; zoom: number;
   onToggle?: (id: string) => void; onDrop?: PreviewDrop; onHover?: (point: Point | null) => void; updateFrame: () => void;
 }) {
   const menu = useContextMenu();
@@ -79,7 +79,7 @@ function PreviewPhoto({ slot, index, image, url, source, disabled, zoom, onToggl
       if (!cell || !photo.naturalWidth || !photo.naturalHeight) return;
       const scale = Math.min(172 / photo.naturalWidth, 172 / photo.naturalHeight);
       cell.style.setProperty('--preview-width', photo.naturalWidth * scale + 'px'); cell.style.setProperty('--preview-height', photo.naturalHeight * scale + 'px'); updateFrame();
-    }} /> : <LoaderCircle className="is-spinning" size={20} /> : <span className="board-suggestion__empty" aria-hidden="true">—</span>}
+    }} /> : failed ? <span className="cardPreview__missing">No preview</span> : <LoaderCircle className="is-spinning" size={20} /> : <span className="board-suggestion__empty" aria-hidden="true">—</span>}
     {id && onToggle && <input type="checkbox" className="board-suggestion__include" aria-label={`Include ${image?.path || id} in batch`} checked={slot.included} disabled={disabled}
       onPointerDown={event => { event.stopPropagation(); event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); }} onClick={event => event.stopPropagation()} onChange={() => onToggle(id)} />}
     {source && <figcaption title={'Move from ' + source}>From {source.split('/').at(-1)}</figcaption>}
@@ -122,7 +122,7 @@ export default function BoardImagePreviews({ host, moves, images, urls, thumbnai
     {!!(slots?.length || moves.length) && <div ref={frame} className="board-preview-frame" aria-hidden="true" />}
     {(slots || moves.map(move => ({ ...move, item: { id: move.id }, included: true, history: [] }))).map((slot, index) => {
       const image = images.get(slot.item?.id || '');
-      return <PreviewPhoto key={index} {...{ slot, index, image, disabled, zoom, onToggle, onDrop, onHover, updateFrame, onView, onAddOne, onMoveOne }} url={urls.get(slot.item?.id || '')} source={categoryNames?.get(image?.categoryId || '')} />;
+      return <PreviewPhoto key={index} {...{ slot, index, image, disabled, zoom, onToggle, onDrop, onHover, updateFrame, onView, onAddOne, onMoveOne }} failed={!!image && thumbnails?.failed.has(image.id)} url={urls.get(slot.item?.id || '')} source={categoryNames?.get(image?.categoryId || '')} />;
     })}
   </div>, host);
 }

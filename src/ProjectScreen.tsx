@@ -1,3 +1,4 @@
+import { PreviewIssues } from './PreviewChecks';
 import { useAsyncTask } from './useAsyncTask';
 import * as React from 'react';
 import { Download, Folder, FolderInput, FolderOpen, GalleryVerticalEnd, ImagePlus, LayoutDashboard, Pencil, Plus, Upload, Save, CircleHelp, ChevronRight } from 'lucide-react';
@@ -57,6 +58,7 @@ export default function ProjectScreen(props: Props) {
         <span><strong>{(total - assigned).toLocaleString()}</strong> unsorted</span>
         <span><strong>{props.categories.length.toLocaleString()}</strong> {props.categories.length === 1 ? 'folder' : 'folders'}</span>
       </div>
+      <PreviewIssues />
       {recovered.length > 0 && <details className="project-screen__status">
         <summary>View renamed files — {recovered.length} {recovered.length === 1 ? 'duplicate path' : 'duplicate paths'} in this project</summary>
         <p>Folder Sort kept each original. The assignments CSV preserves the original paths. Save a new project file to keep these names.</p>

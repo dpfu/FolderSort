@@ -7,6 +7,8 @@ export const CLOSE_MATCH_DISTANCE = 16;
 export type VisualAnalysis = { version: number; width: number; height: number; hash: string; color?: number[] };
 export type ColoredImage = { id: string; color: number[] };
 export type ImageMetadata = {
+  /** Derived locally for this browser. Omitted from portable projects. */
+  previewChecked?: true;
   visual?: VisualAnalysis;
   clip?: import('./contentSimilarity').ContentAnalysis;
   // An undecodable immutable original should not force a model reload every
