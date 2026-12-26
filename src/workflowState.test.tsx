@@ -5,6 +5,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useActionHistory, type ProjectAction } from './useActionHistory';
 import { useBoardActions } from './useBoardActions';
+import { reverseLayout, saveTileLayout } from './tileLayout';
 import { restoreStashAnchor, useBoardPreferences } from './useBoardPreferences';
 import { filterBrowserImages, readImageBrowserView, browserGeometry } from './imageBrowserView';
 import { fitBoardView, revealBoardItem } from './stashView';
@@ -205,7 +206,7 @@ it('arrangement records one position-only Undo, ignores repetition and rejects q
   const { result } = renderHook(() => {
     const [images, setImages] = React.useState(initial), history = useActionHistory(project.id);
     const actions = useBoardActions({ projectId: project.id, images, setImages, onSaving: () => {}, onRefresh: async () => setImages(await listImages(project.id)), onMessage: () => {}, onError: () => {}, onSaved, remember: history.remember, invalidateFrom: history.invalidateFrom });
-    return { images, history, actions };
+    return { images, setImages, history, actions };
   });
   const options = { intent: 'arrange' as const }, targets = imported.slice(0, 2).map((image, i) => ({ id: image.id, x: 200 + i * 184, y: 350 }));
   act(() => {
@@ -220,5 +221,45 @@ it('arrangement records one position-only Undo, ignores repetition and rejects q
   act(() => { expect(result.current.actions.place(targets, options)).toEqual({ status: 'unchanged' }); });
   expect(result.current.history.current!.id).toBe(entry.id);
   expect(onSaved).toHaveBeenCalledOnce();
-  await act(async () => { await entry.restore(); }); expect(await listImages(project.id)).toEqual(initial);
+  await act(async () => {
+    await entry.restore();
+    result.current.setImages(await listImages(project.id));
+    result.current.history.pop(entry.id);
+  });
+  expect(result.current.images).toEqual(initial);
+
+  // Another tab moved one selected image. The entire stale arrangement must fail.
+  await placeImagesOnBoard(project.id, [{ id: initial[1].id, x: 600, y: 400 }]);
+  const newer = await listImages(project.id);
+  await act(async () => {
+    const edit = result.current.actions.place(targets, options);
+    if (edit.status !== 'accepted') throw new Error('Expected an attempted save');
+    expect(await edit.completion).toMatchObject({ status: 'failed', error: expect.stringMatching(/board changed/i) });
+  });
+  expect(await listImages(project.id)).toEqual(newer);
+  expect(result.current.images).toEqual(newer);
+  expect(result.current.history.current).toBeNull();
+});
+
+it('checks large arrangements by ID without reading or writing folder preferences', async () => {
+  const { id } = await createProject('Large arrangement');
+  await addImages(id, Array.from({ length: 65 }, (_, i) => ({
+    path: i + '.png', file: new File([String(i)], i + '.png', { type: 'image/png' }),
+  })));
+  const rows = await listImages(id);
+  expect(rows).toHaveLength(65);
+  const positions = rows.map((image, i) => ({ id: image.id, x: 200 * i, y: 120 }));
+  await placeImagesOnBoard(id, positions);
+  const initial = await listImages(id);
+  const layout = { scope: null, folders: [], images: positions.map(({ id, x, y }) => ({ id, from: { x, y }, x: 32, y: x + 120 })).reverse() };
+  const get = vi.spyOn(Storage.prototype, 'getItem');
+  const set = vi.spyOn(Storage.prototype, 'setItem');
+  try {
+    await saveTileLayout(id, layout);
+    expect((await listImages(id)).map(r => [r.id, r.boardX, r.boardY])).toEqual(rows.map((r, i) => [r.id, 32, 200 * i + 120]));
+    await saveTileLayout(id, reverseLayout(layout));
+    expect(await listImages(id)).toEqual(initial);
+    expect(get).not.toHaveBeenCalledWith('folder-sort-board:' + id);
+    expect(set).not.toHaveBeenCalledWith('folder-sort-board:' + id, expect.anything());
+  } finally { get.mockRestore(); set.mockRestore(); }
 });

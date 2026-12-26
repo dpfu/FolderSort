@@ -5,7 +5,7 @@ import { recoverDuplicatePaths, recoverPath } from './imagePaths';
 import { nanoid } from 'nanoid';
 import { compareNames } from './sortNames';
 import type { ImageMetadata } from './imageAnalysis';
-import { compareStashImages, stashGrid } from './stashLayout';
+import { compareStashImages, hasGridOverflow, stashGrid } from './stashLayout';
 
 export type ProjectSettingsData = { clipEnabled: boolean };
 
@@ -203,8 +203,12 @@ export async function listImages(projectId: string): Promise<LibraryImage[]> {
       return repaired;
     });
   }
-  return images.map((image) => ({ ...image, categoryId: image.categoryId || null }))
-    .sort((a, b) => compareNames(a.path, b.path));
+  // Expose old overflow slots as unplaced. Only opening that board rewrites them.
+  return images.map(image => {
+    const row = { ...image, categoryId: image.categoryId || null };
+    if (hasGridOverflow(row)) { delete row.boardX; delete row.boardY; }
+    return row;
+  }).sort((a, b) => compareNames(a.path, b.path));
 }
 
 export async function listCategories(projectId: string): Promise<LibraryCategory[]> {
@@ -237,7 +241,7 @@ export async function prepareStashBoard(projectId: string, stashId: string | nul
     if (stashId && (!stash || stash.projectId !== projectId)) throw new Error('Folder not found in this project');
     const images = await tx.objectStore('images').index('byProject').getAll(projectId);
     const members = images.filter(image => image.categoryId === stashId && (stashId !== null || image.rootOnBoard !== false)).sort(stashId ? compareStashImages : (a, b) => compareNames(a.path, b.path));
-    const keep = members.filter(image => image.boardX !== undefined && image.boardY !== undefined);
+    const keep = members.filter(image => image.boardX !== undefined && image.boardY !== undefined && !hasGridOverflow(image));
     const kept = new Set(keep.map(image => image.id));
     const occupied = keep.map(image => ({ x: image.boardX!, y: image.boardY! }));
     const tiles = stashTileGeometry(await tx.objectStore('categories').index('byProject').getAll(projectId), stashId, width, anchors, occupied);

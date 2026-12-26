@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { renameCategory, getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listCategories, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
+import { renameCategory, getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectDirectory, importProjectFiles, prepareStashBoard, listCategories, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
 import { parseBackup } from './projectManifest';
 
 const image = { id: 'one', path: 'one.png', file: 'images/one/one.png', mime: 'image/png', size: 1, addedAt: 1, categoryId: null };
@@ -216,4 +216,39 @@ it('reserves equivalent Unicode names across nested folders, files and the CSV o
     const folder = original === 'fourth.png' ? two.name : original === 'other/é.png' ? '' : one.name;
     expect(csv).toContain(`"${original}","${folder}","${path}"`);
   }
+});
+
+it('refuses ambiguous folders and never borrows a same-size original from a sibling', async () => {
+  const entry = (path: string, body: string) => Object.defineProperty(new File([body], path.split('/').at(-1)!), 'webkitRelativePath', { value: path });
+  const a = entry('root/AAA/project.json', JSON.stringify(manifest));
+  const b = entry('root/BBB/project.json', JSON.stringify({ ...manifest, name: 'Other' }));
+  const original = entry('root/AAA/' + image.file, 'A'), sibling = entry('root/BBB/' + image.file, 'B');
+  const before = await listProjects();
+  for (const files of [[a, original, b, sibling], [b, sibling, a, original], [a, original, original]]) {
+    await expect(importProjectDirectory(files)).rejects.toThrow(/one project|duplicate/i);
+  }
+  await expect(importProjectDirectory([a, sibling])).rejects.toThrow('Missing or changed original');
+  expect(await listProjects()).toEqual(before);
+  const restored = await importProjectDirectory([a, original, sibling]);
+  const [record] = await listImages(restored.id);
+  expect(await (await getImageBlob(record.id))!.text()).toBe('A');
+});
+
+it('recovers old reserved roots and overflow slots without changing other positions or accepting arbitrary invalid data', async () => {
+  const categories = [{ id: 'a', name: '_unassigned', createdAt: 1 }, { id: 'b', name: '_unassigned/Leaf', createdAt: 2 }];
+  const placed = { ...image, categoryId: 'b', boardScope: 'b', placement: 'board', boardX: 32, boardY: 120 };
+  const overflow = { ...placed, id: 'two', path: 'two.png', file: 'images/two/two.png', boardY: 128306 };
+  const backup = { ...manifest, categories, images: [placed, overflow] };
+  const restored = await importProjectFiles(async () => JSON.stringify(backup), async path => new Blob([path === image.file ? 'A' : 'B']));
+  const folders = await listCategories(restored.id);
+  expect(folders.map(f => f.name).sort()).toEqual(categories.map(f => f.name));
+  const folder = folders.find(f => f.name === '_unassigned/Leaf')!;
+  expect(await prepareStashBoard(restored.id, folder.id, 390)).toBe(true);
+  const rows = await listImages(restored.id);
+  expect(rows.map(r => [r.categoryId, r.boardX, r.boardY])).toEqual([[folder.id, 32, 120], [folder.id, 32, 334]]);
+  expect(await Promise.all(rows.map(async r => (await getImageBlob(r.id))!.text()))).toEqual(['A', 'B']);
+  for (const boardY of [100001, -1, 2000000]) {
+    expect(() => parseBackup(JSON.stringify({ ...backup, images: [{ ...overflow, boardY }] }))).toThrow('Invalid image board position');
+  }
+  expect(() => parseBackup(JSON.stringify({ ...backup, categories: [{ ...categories[0], name: '_unassigned/../escape' }] }))).toThrow();
 });

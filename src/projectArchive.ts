@@ -248,9 +248,17 @@ export async function importProjectZip(file: File): Promise<LibraryProject> {
 }
 
 export async function importProjectDirectory(entries: File[]): Promise<LibraryProject> {
-  const manifest = entries.find((file) => file.webkitRelativePath.endsWith('/project.json'));
-  if (!manifest) throw new Error('Choose a folder containing project.json');
+  const manifests = entries.filter(file => file.webkitRelativePath.endsWith('/project.json'));
+  if (!manifests.length) throw new Error('Choose a folder containing project.json');
+  if (manifests.length !== 1) throw new Error('Choose one project folder at a time. This selection contains several project.json files.');
+  const [manifest] = manifests;
   const root = manifest.webkitRelativePath.slice(0, -'project.json'.length);
-  const byPath = new Map(entries.map((file) => [file.webkitRelativePath.slice(root.length), file]));
+  const byPath = new Map<string, File>();
+  for (const file of entries) {
+    if (!file.webkitRelativePath.startsWith(root)) continue;
+    const path = file.webkitRelativePath.slice(root.length);
+    if (byPath.has(path)) throw new Error('Duplicate file in project folder: ' + path);
+    byPath.set(path, file);
+  }
   return importProjectFiles(() => manifest.text(), async (path) => byPath.get(path));
 }

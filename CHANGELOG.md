@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 / Unreleased
+
+- Open one project folder at a time. Folder Sort rejects ambiguous selections and duplicate files before import and looks for originals only inside the chosen backup. If an earlier import mixed two backups, reopen the correct source separately.
+- Keep existing top-level `_unassigned` folders readable, including their descendants. Rename a nested folder with this reserved name before moving it to Staging.
+- Widen automatic layouts when occupied slots would push images beyond the board limit. Recover earlier overflow positions on opening the board, preserving valid positions and assignments. The same recovery works for saved v2 projects.
+- Check every selected image’s stored board and position when arranging images or undoing an arrangement. A conflict cancels the entire operation. Continue to edit each project in one tab.
+- Preserve the browser database, project file and export formats.
+
+**Local verification on 26 December 2026.** Both production builds, 306 unit and component tests and 282 Chromium workflows passed. Firefox and WebKit each passed 41 arrangement, recovery, preview and save checks. All three engines upgraded two synthetic projects from the verified 0.3.0 release at `46c849a`. In a separate 400-image example, each engine recovered 133 overflow positions from both an existing browser project and an older backup, retained the other 267 positions and verified the originals. Touch was emulated. Physical devices and real model inference were outside this run.
+
 ## 0.3.0 / 26 December 2026
 
 - Select images and folder tiles together using Shift-click, a selection box or taps in Select mode. Selected folders have a check mark and outline. Choose Done to finish tapping and keep the selection.

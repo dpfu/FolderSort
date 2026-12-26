@@ -1,10 +1,25 @@
-import { reverseLayout, saveTileLayout } from './tileLayout';
+import { reverseLayout, saveTileLayout, type TileLayout } from './tileLayout';
 import * as React from 'react';
 import { placeImagesOnBoard, removeImagesFromBoard, restoreImageStates, type ImageRestoreState, type LibraryImage } from './libraryStore';
 import type { BoardEdit, BoardPlacementOptions, BoardSaveOutcome } from './boardEdit';
 import type { BoardMove } from './useImageIntake';
 import type { ProjectAction } from './useActionHistory';
 import { useStableCallback } from './useStableCallback';
+
+function imageArrangement(images: LibraryImage[], moves: BoardMove[]): TileLayout | undefined {
+  const byId = new Map(images.map(image => [image.id, image]));
+  const scope = byId.get(moves[0]?.id)?.categoryId ?? null;
+  const layout: TileLayout = { scope, images: [], folders: [] };
+  for (const move of moves) {
+    const image = byId.get(move.id);
+    if (!image || image.categoryId !== scope || (scope === null && image.rootOnBoard === false) ||
+        image.placement === 'tray' || image.boardX === undefined || image.boardY === undefined ||
+        (move.boardScope !== undefined && move.boardScope !== scope) ||
+        ![move.x, move.y].every(n => Number.isFinite(n) && n >= 0 && n <= 100_000)) return;
+    layout.images.push({ ...move, from: { x: image.boardX, y: image.boardY } });
+  }
+  return layout;
+}
 
 /** Save optimistic layout changes through the same history as stash mutations. */
 export function useBoardActions({ projectId, images, setImages, onRefresh, onError, onSaved, onMessage, onSaving, remember, invalidateFrom }: {
@@ -37,11 +52,12 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
   };
   const place = useStableCallback((moves: BoardMove[], options?: BoardPlacementOptions): BoardEdit => {
     if (!projectId) return { status: 'unchanged' };
-    const layout = options?.layout;
+    const arranging = options?.intent === 'arrange';
+    const layout = options?.layout ?? (arranging ? imageArrangement(current.current, moves) : undefined);
+    if (arranging && !layout) return { status: 'unchanged' };
     if (layout) {
       const changes = [...layout.images, ...layout.folders];
       if (!changes.some(move => move.from.x !== move.x || move.from.y !== move.y)) return { status: 'unchanged' };
-      const arranging = options.intent === 'arrange';
       const historyId = remember({ projectId, kind: 'layout', label: arranging ? 'Undo arrangement' : 'Undo selection move',
         message: `${arranging ? 'Arranged' : 'Moved'} ${changes.length} items.`,
         detail: 'Undo restores all tile positions.', restored: 'Previous positions restored.',
@@ -58,11 +74,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
       return { status: 'accepted', completion: save(projectId, historyId, persist, 'Board saved.', new Map()) };
     }
     if (!moves.length) return { status: 'unchanged' };
-    const arranging = options?.intent === 'arrange';
     const changes = new Map(moves.map(move => [move.id, move]));
-    if (arranging && (moves.some(move => ![move.x, move.y].every(value => Number.isFinite(value) && value >= 0 && value <= 100_000)) ||
-      current.current.filter(image => changes.has(image.id) && (image.categoryId !== null || image.rootOnBoard !== false) && image.placement !== 'tray' &&
-        (changes.get(image.id)!.boardScope === undefined || changes.get(image.id)!.boardScope === image.categoryId)).length !== changes.size)) return { status: 'unchanged' };
     const affected = current.current.filter(image => {
       const move = changes.get(image.id);
       return move && (image.rootOnBoard === false || image.placement !== 'board' || image.boardX !== Math.round(move.x) || image.boardY !== Math.round(move.y) || move.boardScope !== undefined && image.categoryId !== move.boardScope);
@@ -72,9 +84,9 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
     const added = affected.some(image => !image.categoryId && image.rootOnBoard === false);
     const movedFolder = affected.some(image => { const move = changes.get(image.id)!; return move.boardScope !== undefined && move.boardScope !== image.categoryId; });
     const movedToStaging = movedFolder && affected.every(image => changes.get(image.id)?.boardScope === null);
-    const historyId = remember({ projectId, kind: movedFolder ? 'category' : 'layout', label: arranging ? 'Undo arrangement' : movedFolder ? 'Undo image move' : added ? 'Undo add images' : 'Undo image move',
+    const historyId = remember({ projectId, kind: movedFolder ? 'category' : 'layout', label: movedFolder ? 'Undo image move' : added ? 'Undo add images' : 'Undo image move',
       message: movedFolder ? `Moved ${affected.length} ${affected.length === 1 ? 'image' : 'images'} ${movedToStaging ? 'to Staging' : 'into this folder'}.` : `${added ? 'Added' : 'Arranged'} ${affected.length} ${affected.length === 1 ? 'image' : 'images'}.`,
-      detail: arranging ? 'Undo restores their previous positions.' : 'Undo restores their previous folders and positions.', restored: arranging ? 'Previous positions restored.' : 'Previous folders and positions restored.', restore: () => restoreImageStates(projectId, states) });
+      detail: 'Undo restores their previous folders and positions.', restored: 'Previous folders and positions restored.', restore: () => restoreImageStates(projectId, states) });
     let sequence = current.current.reduce((max, image) => Math.max(max, image.stashOrder || 0), 0);
     const optimisticOrders = new Map<string, number | undefined>();
     const optimistic = new Map(current.current.map(image => {
@@ -85,7 +97,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
       return [image.id, { ...image, categoryId, stashOrder, rootOnBoard: categoryId ? undefined : true, placement: 'board' as const, boardX: Math.round(move.x), boardY: Math.round(move.y), boardScope: categoryId }] as const;
     }));
     apply(image => optimistic.get(image.id) || image);
-    return { status: 'accepted', completion: save(projectId, historyId, () => placeImagesOnBoard(projectId, moves), arranging ? 'Images arranged.' : movedFolder ? movedToStaging ? 'Images moved to Staging.' : 'Images moved into this folder.' : 'Board saved.', optimisticOrders) };
+    return { status: 'accepted', completion: save(projectId, historyId, () => placeImagesOnBoard(projectId, moves), movedFolder ? movedToStaging ? 'Images moved to Staging.' : 'Images moved into this folder.' : 'Board saved.', optimisticOrders) };
   });
   const removeFromBoard = useStableCallback((ids: string[], sourceId: string | null, sourceName = 'Staging'): BoardEdit => {
     if (!projectId || !ids.length) return { status: 'unchanged' };

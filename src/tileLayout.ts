@@ -32,7 +32,12 @@ export async function saveTileLayout(projectId: string, layout: TileLayout) {
       const [project, parent, children, records] = await Promise.all([
         tx.objectStore('projects').get(projectId), scope ? categories.get(scope) : undefined,
         Promise.all(folders.map(move => categories.get(move.id))),
-        Promise.all(images.map(move => store.get(move.id))),
+        images.length > 64
+          ? store.index('byProject').getAll(projectId).then(rows => {
+            const byId = new Map(rows.map(row => [row.id, row]));
+            return images.map(move => byId.get(move.id));
+          })
+          : Promise.all(images.map(move => store.get(move.id))),
       ]);
       if (!project || (scope && parent?.projectId !== projectId) ||
         children.some(child => child?.projectId !== projectId ||
@@ -46,6 +51,7 @@ export async function saveTileLayout(projectId: string, layout: TileLayout) {
       });
       await Promise.all([...next.map(image => store.put(image, image.id)),
         tx.objectStore('projects').put({ ...project, updatedAt: Date.now() }, projectId)]);
+      if (!folders.length) return;
       const before = localStorage.getItem(key);
       const prefs = readBoardPreferences(projectId, () => before);
       for (const { id, from } of folders) {
@@ -62,5 +68,5 @@ export async function saveTileLayout(projectId: string, layout: TileLayout) {
     rollback?.();
     throw error;
   }
-  publishAnchors(projectId, anchors);
+  if (folders.length) publishAnchors(projectId, anchors);
 }

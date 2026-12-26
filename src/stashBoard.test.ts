@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { addImages, assignImageCategories, createCategory, createProject, createStashWithImages, importProjectFiles, listCategories, listImages, placeImagesOnBoard, prepareStashBoard, restoreImageStates, saveImageMetadata, undoStashCreation } from './libraryStore';
+import { database } from './libraryDatabase';
 import { stashGrid } from './stashLayout';
 import { boardScope, imageOnScopeBoard, inGroupingTarget, stashBoardLayout } from './stashBoard';
 
@@ -126,4 +127,29 @@ describe('stash grouping and compatibility', () => {
     expect(inGroupingTarget({x:110,y:45},{left:10,top:20,width:200,height:50})).toBe(true);
     expect(inGroupingTarget({x:20,y:45},{left:10,top:20,width:200,height:50})).toBe(false);
   });
+});
+
+it('extends a crowded narrow grid sideways before reaching the maximum saved coordinate', () => {
+  const occupied = Array.from({ length: 200 }, (_, i) => ({ x: 32, y: 227 + 428 * i }));
+  const moves = stashGrid(Array.from({ length: 200 }, (_, i) => String(i)), 390, occupied);
+  expect(new Set(moves.map(m => m.x + ',' + m.y)).size).toBe(200);
+  expect(moves.every(m => m.x >= 0 && m.x <= 100000 && m.y >= 0 && m.y <= 100000)).toBe(true);
+  expect(moves.every(m => occupied.every(p => Math.abs(m.x - p.x) >= 184 || Math.abs(m.y - p.y) >= 184))).toBe(true);
+});
+
+it('repairs only old overflow slots in a browser project when its board opens', async () => {
+  const { project, images } = await fixture();
+  const db = await database;
+  const old = { ...images[1], boardX: 32, boardY: 128306 };
+  await db.put('images', old, old.id);
+  const loaded = await listImages(project.id);
+  expect(loaded[1].boardY).toBeUndefined();
+  expect(await db.get('images', old.id)).toEqual(old);
+  expect(await prepareStashBoard(project.id, null, 390)).toBe(true);
+  const after = await listImages(project.id);
+  expect(after[0]).toEqual(images[0]);
+  expect(after[2]).toEqual(images[2]);
+  expect(after[1]).toEqual({ ...old, boardX: 32, boardY: 548 });
+  expect(await db.get('images', old.id)).toEqual(after[1]);
+  expect(await prepareStashBoard(project.id, null, 390)).toBe(false);
 });

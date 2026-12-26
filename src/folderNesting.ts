@@ -10,7 +10,12 @@ export function folderParentId(folder: LibraryCategory, categories: LibraryCateg
 }
 
 export function folderMoveProblem(folder: LibraryCategory, destination: LibraryCategory | null): string | undefined {
-  if (!destination) return;
+  if (!destination) {
+    if (folder.name.split('/').at(-1)!.trim().toLowerCase() === '_unassigned') {
+      return 'This name is reserved on Staging. Rename the folder before moving it here.';
+    }
+    return;
+  }
   if (destination.projectId !== folder.projectId) return 'Choose a folder in this project.';
   if (inFolderSubtree(destination, folder)) return 'A folder cannot move into itself or its subfolders.';
 }

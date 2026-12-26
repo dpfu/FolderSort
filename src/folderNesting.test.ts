@@ -75,3 +75,12 @@ it('serializes opposite moves so two simultaneous requests cannot create a cycle
   const names = (await listCategories(project.id)).map(item => item.name);
   expect(names).toEqual(expect.arrayContaining(names.includes('B') ? ['B', 'B/A'] : ['A', 'A/B']));
 });
+
+it('rejects a reserved new root before moving any descendants', async () => {
+  const { project } = await tree();
+  const reserved = await createCategory(project.id, 'Research/_Unassigned');
+  await createCategory(project.id, 'Research/_Unassigned/Child');
+  const before = await listCategories(project.id);
+  await expect(moveFolder(project.id, reserved.id, null)).rejects.toThrow(/reserved/i);
+  expect(await listCategories(project.id)).toEqual(before);
+});

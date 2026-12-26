@@ -6,7 +6,7 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.3.0** lets you move and arrange images and folders together. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.3.1** protects folder restores and checks for conflicting arrangement edits. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
 
 ## Move a selection on the board
 
@@ -35,11 +35,19 @@ Older projects with repeated paths are recovered when opened. The first entry ke
 
 ### Import and export integrity
 
-Folder Sort checks the ZIP checksums in project files before importing them. If a check fails, the current project stays open. Try another copy of the backup. A project folder has no ZIP checksums.
+Folder Sort checks the ZIP checksums in project files before importing them. If a check fails, the current project stays open. Try another copy of the backup. A project folder has no ZIP checksums. Choose a single backup folder with its own `project.json`. If you previously opened a parent directory containing several backups, compare the images with the originals. Reopen the intended backup separately if needed. The app cannot identify a previous mix-up from file sizes alone.
 
 **Keep subfolders** preserves spaces at the edges of source labels. For sorted ZIP and folder exports, Folder Sort assigns distinct destination names when spelling, capitalization or Unicode normalization would cause a collision. Use `assignments.csv` to match original paths and folder labels to the exported files.
 
 Once the app has loaded, both board PNG exports work offline.
+
+### Recover a project from an earlier version
+
+Keep your old backup. If it failed to open because of a reserved folder name or a position beyond the board, try opening it in 0.3.1. Older top-level folders named `_unassigned` keep their names and contents. To move a nested folder with that name to Staging, rename it first.
+
+Open the affected board to place any images that the old automatic grid pushed beyond the board limit. Folder Sort keeps valid positions, assignments and originals. Save a new copy and reopen it to check the result.
+
+Edit a project in one tab at a time. If another tab changes an image’s position or assignment, Arrange and its Undo refuse the conflicting edit. Reload the project to see the latest saved state. Concurrent editing is still unsupported.
 
 ### Unavailable previews
 

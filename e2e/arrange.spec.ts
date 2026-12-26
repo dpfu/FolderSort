@@ -468,3 +468,25 @@ test('mixed layout refuses stale image coordinates from another tab without movi
   expect(await snapshot(page)).toEqual(before);
   await expect(page.getByRole('button', { name: 'Undo arrangement', exact: true })).toHaveCount(0);
 });
+
+test('image arrangement Undo refuses to overwrite a newer assignment in another tab', async ({ page, context }) => {
+  await seed(page);
+  await lasso(page);
+  const before = await placements(page);
+  await arrange(page, 'column');
+  const arranged = await placements(page);
+  const changed = arranged.find((r, i) => r.boardX !== before[i].boardX)!;
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Open sorting workspace', exact: true }).click();
+  await board(other).getByTestId('card-' + changed.id).click();
+  await other.getByRole('button', { name: 'Move to folder…', exact: true }).click();
+  await other.getByRole('button', { name: 'Move ' + changed.path + ' to Focus', exact: true }).click();
+  await expect.poll(async () => (await placements(other)).find(r => r.id === changed.id)?.categoryId).toBeTruthy();
+  await idle(other);
+  const newer = await placements(other);
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Undo arrangement', exact: true }).click();
+  await expect(page.locator('.sorting-workspace')).toContainText('The board changed');
+  expect(await placements(page)).toEqual(newer);
+});
