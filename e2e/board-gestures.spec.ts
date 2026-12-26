@@ -126,7 +126,7 @@ test.describe('native board touch', () => {
 
   test('pinching cancels stash movement and top-image extraction without changing saved stack anchors', async ({ page, context }) => {
     await setup(page); await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Select multiple images' }).click();
+    await page.getByRole('button', { name: 'Select multiple images and folders' }).click();
     await board(page).locator('.card').nth(0).tap(); await board(page).locator('.card').nth(1).tap();
     await createBoardStash(page);
     const name = page.getByRole('textbox', { name: 'Folder name', exact: true }); await name.fill('Touch stack'); await name.press('Enter'); await expect(name).toHaveCount(0);

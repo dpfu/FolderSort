@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 / Unreleased
+
+- Select images and folder tiles together using Shift-click, a selection box or taps in Select mode. Selected folders have a check mark and outline. Choose Done to finish tapping and keep the selection.
+- Drag a selected image or folder header to move the group on one board. Spacing stays fixed at the board edges. Dropping the group over another folder keeps the existing hierarchy and assignments.
+- Apply Row, Column or Collage to mixed selections or several folders. Each folder occupies one full tile. One Undo restores the previous positions.
+- Keep image-only commands out of a mixed selection. Normal folder creation exits Select mode so the new folder opens on the next tap.
+- Preserve the existing browser database, project file and export formats. A mixed layout checks the stored positions and folder relationships before saving.
+
+**Local verification on 26 December 2026.** Both production builds, 300 unit and component tests and 281 Chromium workflows passed. Chromium, Firefox and WebKit each passed 13 mixed-selection and 15 recovery checks. In each engine, two synthetic browser projects upgraded from the published 0.2.0 files at `c0eb310`. The tests checked the originals, assignments, image positions, a moved folder tile and a browser preference. Touch was emulated. The browser database and preferences have separate storage, so a hard crash between writes remains a limitation.
+
 ## 0.2.0 / 26 December 2026
 
 Changes since the published build at `b383a08`. The [release process](RELEASING.md) explains how to check the running version and verify upgrades.

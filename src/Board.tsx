@@ -45,7 +45,8 @@ export interface BoardProps {
   onDragScreenEnd?: (id: string) => void;
   onSelectCard?: (id: string, options?: { toggle?: boolean }) => void;
   onClearSelection?: () => void;
-  onLassoSelect?: (ids: string[], append: boolean) => void;
+  folderTiles?: readonly { id: string; x: number; y: number; width: number; height: number }[];
+  onLassoSelect?: (ids: string[], append: boolean, folders: string[]) => void;
   onOpenPreview?: (id: string) => void;
 }
 
@@ -84,6 +85,7 @@ export function Board({
   onSelectCard,
   onClearSelection,
   onLassoSelect,
+  folderTiles = [],
   onOpenPreview,
 }: BoardProps) {
   const [keyboardAnnouncement, setKeyboardAnnouncement] = React.useState('');
@@ -234,19 +236,28 @@ export function Board({
         })
         .map((card) => card.id);
 
-      onLassoSelect?.(selectedIds, lassoRect.append);
-      if (selectedIds.length === 0 && !lassoRect.append) {
+      const folders = folderTiles.filter(tile => tile.x <= maxX && tile.x + tile.width >= minX &&
+        tile.y <= maxY && tile.y + tile.height >= minY).map(tile => tile.id);
+      onLassoSelect?.(selectedIds, lassoRect.append, folders);
+      if (!selectedIds.length && !folders.length && !lassoRect.append) {
         onClearSelection?.();
       }
       setLassoRect(null);
     },
-    [baseCardWidth, boardRef, cardDimsById, cards, lassoRect, onClearSelection, onLassoSelect]
+    [baseCardWidth, boardRef, cardDimsById, cards, folderTiles, lassoRect, onClearSelection, onLassoSelect]
   );
 
   const handleCanvasPointerCancel = React.useCallback(() => {
     lasso.cancel();
     setLassoRect(null);
   }, []);
+
+  React.useEffect(() => {
+    if (!lasso.current) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') handleCanvasPointerCancel(); };
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, [!!lassoRect, handleCanvasPointerCancel]);
 
   const lassoBounds = React.useMemo(() => {
     if (!lassoRect) return null;

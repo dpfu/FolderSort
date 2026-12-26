@@ -1,4 +1,5 @@
 import { packRectangles } from './packRectangles';
+import type { CategoryBoardGroup } from './categoryBoard';
 import type { BoardMove } from './useImageIntake';
 
 export type Arrangement = 'row' | 'column' | 'collage';
@@ -17,11 +18,22 @@ export function imageFootprint(aspect: number) {
   return { x, y, width: Math.ceil((BOARD_IMAGE_SIZE + width) / 2) - x, height: Math.ceil((BOARD_IMAGE_SIZE + height) / 2) - y };
 }
 
-/** One explicit layout of a selection; occupancy and camera never influence it. */
-export function arrangeBoardImages(images: ArrangementImage[], mode: Arrangement): BoardMove[] {
+type Tile = Pick<CategoryBoardGroup, 'id' | 'x' | 'y' | 'width' | 'height'>;
+export function arrangeSelection(images: ArrangementImage[], folders: Tile[], mode: Arrangement) {
+  // IDs live in separate stores. Use distinct keys even when a folder and an image share an ID.
+  const moves = arrangeBoardImages([
+    ...images.map(item => ({ ...item, id: 'i' + item.id })),
+    ...folders.map(({ id, x, y, width, height }) => ({ id: 'f' + id, x, y, width, height })),
+  ], mode);
+  const ofKind = (kind: string) => moves.filter(move => move.id.startsWith(kind)).map(move => ({ ...move, id: move.id.slice(1) }));
+  return { images: ofKind('i'), folders: ofKind('f') };
+}
+
+/** One explicit layout of a selection, independent of occupancy and camera. */
+export function arrangeBoardImages(images: (ArrangementImage | Tile)[], mode: Arrangement): BoardMove[] {
   if (images.length < 2) return [];
   if (new Set(images.map(image => image.id)).size !== images.length || images.some(image => !Number.isFinite(image.x) || !Number.isFinite(image.y))) throw new Error('The selection has invalid positions.');
-  const items = images.map(image => ({ ...image, fit: imageFootprint(image.aspect) }));
+  const items = images.map(image => ({ ...image, fit: 'aspect' in image ? imageFootprint(image.aspect) : { x: 0, y: 0, width: image.width, height: image.height } }));
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const item of items) {
     left = Math.min(left, item.x + item.fit.x); top = Math.min(top, item.y + item.fit.y);

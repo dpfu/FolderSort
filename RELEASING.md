@@ -14,7 +14,7 @@ The application version comes from `package.json` and appears in Help on the pro
 2. **Saved files are portable copies.** Keep older imports working where practical. Validate before committing a restore. Unsupported or corrupt files must leave current projects intact. Reopening a file creates fresh local IDs.
 3. **Research outputs can evolve.** Document changed fields and their meaning in the README and changelog. Keep a single assignments CSV. Compare IDs only within the same local project.
 
-Number each format independently. In 0.2.0 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
+Number each format independently. In 0.3.0 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
 
 ## Prepare and verify locally
 
@@ -28,20 +28,21 @@ npm run build
 export PLAYWRIGHT_PORT=44961 PLAYWRIGHT_SERVER=preview
 npx playwright test e2e/stash-workflow.spec.ts --project=chromium --grep 'touch can take the top image'
 npm run test:e2e
+npx playwright test e2e/arrange.spec.ts --grep mixed
 npx playwright test e2e/path-recovery.spec.ts e2e/transfer-integrity.spec.ts e2e/preview-health.spec.ts e2e/save-project.spec.ts
 ```
 
 Read the live manifest and confirm the full revision against the intended baseline. Replace the example below when Pages changes. Build with the production base path **after** the root-path browser tests.
 
 ```sh
-baseline=b383a08627e28969fb5ca1b9d7d123e830788be5
+baseline=c0eb310b4912e1ca41be09a2e4234bdce2436dbf
 npm run build -- --base /FolderSort/
 npm run test:upgrade -- "$baseline"
 ```
 
 The upgrade test downloads the published manifest and checks the revision, file sizes and SHA-256 digests. To reuse a local copy with the same directory layout, run `npm run test:upgrade -- "$baseline" dist /path/to/mirror`. Stop on any mismatch. Each engine runs the published files and then the candidate at the same isolated HTTPS address in a disposable profile. No real browser projects are read.
 
-The old app imports two synthetic projects. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
+The old app imports two synthetic projects and moves a folder tile. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, image and folder positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
 
 Record the baseline, candidate commit, results, warnings and untested environments. If inference changes, include the [opt-in model check](docs/WORKFLOW.md#folder-naming-and-image-similarity). Validate device-specific fixes on the affected hardware. Stop for unexpected data changes or failed checks.
 

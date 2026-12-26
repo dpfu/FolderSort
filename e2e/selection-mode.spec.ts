@@ -8,7 +8,7 @@ test('Select mode lassos without Shift, Space still pans, and Escape restores im
   const board = page.getByTestId('board-root'), cards = board.locator('.card');
   await expect(cards).toHaveCount(3); await expect(board.locator('.card[data-arriving]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  const select = page.getByRole('button', { name: 'Select multiple images', exact: true }); await select.click(); await expect(select).toHaveAttribute('aria-pressed', 'true');
+  const select = page.getByRole('button', { name: 'Select multiple images and folders', exact: true }); await select.click(); await expect(select).toHaveAttribute('aria-pressed', 'true');
   const boxes = await cards.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; }));
   const start = { x: Math.min(...boxes.map(box => box.x)) - 8, y: Math.min(...boxes.map(box => box.y)) - 8 };
   const end = { x: Math.max(...boxes.map(box => box.right)) + 8, y: Math.max(...boxes.map(box => box.bottom)) + 8 };

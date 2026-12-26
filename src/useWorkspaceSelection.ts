@@ -6,6 +6,8 @@ const apply = <T>(update: React.SetStateAction<T>, value: T): T =>
   typeof update === 'function' ? (update as (value: T) => T)(value) : update;
 /** Last interaction, selected membership and toggle mode have distinct meanings. */
 export function useWorkspaceSelection(images: LibraryImage[]) {
+  const [folderIds, setFolderIds] = React.useState(() => new Set<string>());
+  const clearFolders = React.useCallback(() => setFolderIds(current => current.size ? new Set() : current), []);
   const [state, dispatch] = React.useReducer(workspaceSelection, {
     ids: new Set<string>(),
     lastInteracted: null,
@@ -26,11 +28,12 @@ export function useWorkspaceSelection(images: LibraryImage[]) {
     (update) => dispatch({ type: 'mode', update: (multi) => apply(update, multi) }),
     [],
   );
-  const clearSelection = useStableCallback(() => dispatch({ type: 'clear' }));
+  const clearSelection = useStableCallback(() => { clearFolders(); dispatch({ type: 'clear' }); });
   const selectImage = useStableCallback((id: string, options?: { toggle?: boolean }) =>
     dispatch({ type: 'pick', id, toggle: !!options?.toggle }),
   );
   return {
+    folderIds, setFolderIds, clearFolders,
     selectedId: state.lastInteracted,
     selectedIds: state.ids,
     multiSelect: state.multi,

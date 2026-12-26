@@ -75,7 +75,8 @@ async function snapshot(page) {
         const blob = await read(db.transaction('assets').objectStore('assets').get(image.id));
         return [image.id, blob.type, Array.from(new Uint8Array(await blob.arrayBuffer()))];
       }));
-      return { dbVersion: db.version, projects, folders, active, originals,
+      const anchors = JSON.parse(localStorage.getItem('folder-sort-board:' + active) || '{}').anchors;
+      return { dbVersion: db.version, projects, folders, active, originals, anchors,
         images: images.map(({ previewChecked, ...image }) => image) };
     } finally { db.close(); }
   });
@@ -110,12 +111,21 @@ for (const engine of [chromium, firefox, webkit]) {
       await heading(name);
     }
     await button('Open sorting workspace').click();
+    const handle = button('Move folder Observations');
+    const tile = page.locator('[data-board-group-id]').first();
+    const position = () => tile.evaluate(node => ({ x: node.offsetLeft, y: node.offsetTop }));
+    const first = await position();
+    await handle.press('ArrowRight');
+    const moved = { ...first, x: first.x + 16 };
+    await expect.poll(position).toEqual(moved);
     await button('Show image browser').click();
     const slider = page.getByRole('slider', { name: 'Browser thumbnail size' });
     await slider.fill('144');
     await button('Back to project').click();
     await heading('Active study');
     const before = await snapshot(page);
+    const root = before.folders.find(folder => folder.projectId === before.active && folder.name === 'Observations');
+    assert.deepEqual(before.anchors[root.id], moved);
     assert.equal(before.projects.length, 2);
     assert.equal(before.folders.length, 4);
     assert.equal(before.images.length, 8);
@@ -142,6 +152,7 @@ for (const engine of [chromium, firefox, webkit]) {
     await expect(page.locator('.project-help')).toContainText('Folder Sort ' + pkg.version);
     assert.deepEqual(await snapshot(page), before);
     await button('Open sorting workspace').click();
+    await expect.poll(position).toEqual(moved);
     await expect(slider).toHaveValue('144');
     await expect(page.getByTestId('board-root').locator('.card--sort')).toHaveCount(1);
     await button('Back to project').click();
@@ -150,6 +161,7 @@ for (const engine of [chromium, firefox, webkit]) {
     const saved = await JSZip.loadAsync(await readFile(await (await pending).path()), { checkCRC32: true });
     const backup = JSON.parse(await saved.file('project.json').async('string'));
     const activeImages = before.images.filter(image => image.projectId === before.active);
+    assert.deepEqual(backup.workspace.board.anchors[root.id], moved);
     assert.equal(backup.images.length, activeImages.length);
     for (const image of activeImages) {
       const entry = backup.images.find(item => item.id === image.id);
@@ -163,7 +175,7 @@ for (const engine of [chromium, firefox, webkit]) {
     await heading('First study');
     await expect(page.getByLabel('Project contents')).toContainText('4 images');
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'passed. Two projects, four folders, eight originals, assignments, positions, panel preference and save verified.');
+    console.log(engine.name(), 'passed. Two projects, four folders, eight originals, assignments, image and folder positions, panel preference and save verified.');
   } finally {
     await context?.close();
     await rm(profile, { recursive: true, force: true });

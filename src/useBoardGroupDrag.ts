@@ -1,3 +1,4 @@
+import { movementBounds } from './selectionLayout';
 import * as React from 'react';
 import type { BoardPoint } from './categoryBoard';
 import { useStableCallback } from './useStableCallback';
@@ -5,7 +6,7 @@ import { useStableCallback } from './useStableCallback';
 type Card = BoardPoint & { id: string; z?: number };
 type Follower = { node: HTMLElement; translate: string };
 type Gesture = {
-  id: string; ids: string[]; origin?: Card; minimum?: BoardPoint; followers: Follower[];
+  id: string; ids: string[]; origin?: Card; limit?: (delta: BoardPoint) => BoardPoint; folder?: boolean; followers: Follower[];
 };
 const NONE = new Set<string>();
 
@@ -24,19 +25,20 @@ export function useBoardGroupDrag(board: React.RefObject<HTMLDivElement>) {
   const [instantIds, setInstantIds] = React.useState<Set<string>>(NONE);
   React.useEffect(() => () => restore(gesture.current), []);
 
-  const start = useStableCallback((id: string, ids: string[], cards: Card[], onBoard: boolean) => {
+  const start = useStableCallback((id: string, ids: string[], cards: Card[], onBoard: boolean, folders: Card[] = [], folder: boolean = false) => {
     restore(gesture.current);
     const selected = new Set(ids), members = onBoard ? cards.filter(card => selected.has(card.id)) : [];
-    const origin = members.length > 1 ? members.find(card => card.id === id) : undefined;
+    const origin = members.length + folders.length > 1 ? (folder ? folders : members).find(card => card.id === id) : undefined;
     const byId = new Map(members.map(card => [card.id, card]));
-    const next: Gesture = { id, ids: [...ids], origin, followers: [] };
+    const tiles = new Map(folders.map(tile => [tile.id, tile]));
+    const next: Gesture = { id, ids: [...ids], origin, folder, followers: [] };
     if (origin) {
-      next.minimum = { x: Math.min(...members.map(card => card.x)), y: Math.min(...members.map(card => card.y)) };
+      next.limit = movementBounds([...members, ...folders]);
       // Only mounted cards participate in the visual preview; large selections
       // retain the board's virtualization. Every selected record moves on drop.
-      for (const node of board.current?.querySelectorAll<HTMLElement>('.card') || []) {
-        const card = byId.get((node.dataset.testid || '').replace('card-', ''));
-        if (!card || card.id === id) continue;
+      for (const node of board.current?.querySelectorAll<HTMLElement>('.card, [data-board-group-id]') || []) {
+        const card = node.dataset.boardGroupId ? tiles.get(node.dataset.boardGroupId) : byId.get((node.dataset.testid || '').replace('card-', ''));
+        if (!card || (!folder && card === origin)) continue;
         next.followers.push({ node, translate: node.style.translate });
         node.dataset.boardDragFollower = '';
         node.style.setProperty('--board-drag-z', String(100000 + (card.z || 0)));
@@ -47,10 +49,10 @@ export function useBoardGroupDrag(board: React.RefObject<HTMLDivElement>) {
   });
   const selection = useStableCallback((id: string) => gesture.current?.id === id ? gesture.current.ids : undefined);
   const project = useStableCallback((point: BoardPoint): BoardPoint | undefined => {
-    const { origin, minimum } = gesture.current || {};
-    if (!origin || !minimum) return;
-    // Keep the group's spacing when a member reaches the world's top/left edge.
-    return { x: Math.max(point.x, origin.x - minimum.x), y: Math.max(point.y, origin.y - minimum.y) };
+    const { origin, limit } = gesture.current || {};
+    if (!origin || !limit) return;
+    const delta = limit({ x: point.x - origin.x, y: point.y - origin.y });
+    return { x: origin.x + delta.x, y: origin.y + delta.y };
   });
   const preview = useStableCallback((point: BoardPoint) => {
     const projected = project(point), current = gesture.current;
@@ -62,5 +64,6 @@ export function useBoardGroupDrag(board: React.RefObject<HTMLDivElement>) {
   const end = useStableCallback(() => {
     restore(gesture.current); gesture.current = undefined; setInstantIds(NONE);
   });
-  return { start, selection, project, preview, end, instantIds };
+  return { start, selection, project, preview, end, instantIds,
+    movingFolder: (id: string) => gesture.current?.folder && gesture.current.id === id };
 }

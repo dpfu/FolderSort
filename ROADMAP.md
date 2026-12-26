@@ -16,17 +16,17 @@ The release checks cover upgrades from the previous published build, recovery, s
 
 ## 0.3.0 / Move images and folders together
 
-**Next.** A researcher should be able to rearrange a working cluster without unpacking its folders.
+**Local release candidate.** Researchers can move a cluster of images and folders together on Staging or inside a folder.
 
 1. Begin with lasso and Shift-click across images and folder tiles on the same board. Show what is selected and make cancellation predictable.
 2. Drag the selection as a group, preserving the offsets between tiles. Extend Row, Column and Collage to mixed selections with each folder treated as one tile.
 3. Check overlapping tiles, nested folders, zoom, touch, cancellation and reload. A single Undo must restore all moved tiles. Contents, internal layouts, parent relationships and assignments stay intact.
 
-Start with movement on one board. Decide separately how an explicit move into another folder should handle mixed selections and invalid destinations.
+This version limits mixed selections to layout on one board. Moving a mixed selection into another folder remains a separate design decision.
 
 ## 0.4.0 / Different ways to start and continue sorting
 
-**Validate with researchers.** Observe a manual, inductive pass and a suggestion-led pass over the same small collection. Use existing random batches, related-image previews and folder ordering as the starting point.
+**Next, validate with researchers.** Observe a manual, inductive pass and a suggestion-led pass over the same small collection. Use existing random batches, related-image previews and folder ordering as the starting point.
 
 - Can someone begin with a random sample, build categories and finish without enabling a model?
 - Can someone begin with examples, review a guided batch, reject individual suggestions and switch back to manual work without losing context?

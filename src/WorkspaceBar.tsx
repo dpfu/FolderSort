@@ -16,7 +16,7 @@ import type { Arrangement } from './boardArrangement';
 type Props = {
   projectName: string; current?: LibraryCategory; breadcrumbs: LibraryCategory[]; parent?: LibraryCategory;
   folderTitle?: React.ReactNode;
-  selectedCount: number; selectMode: boolean;
+  selectedCount: number; folderCount: number; selectMode: boolean;
   busy: boolean; dragging: boolean; zoom: number; undo?: UndoView;
   clipEnabled: boolean; takeOutHover: string | null;
   status: string; error: string; exportActions: React.ReactNode;
@@ -73,7 +73,7 @@ export default function WorkspaceBar(props: Props) {
           {props.breadcrumbs.map(stash => <button key={stash.id} type="button" className="action-menu__item" data-close-menu aria-current={stash.id === props.current?.id ? 'page' : undefined} onClick={() => props.onNavigate(stash.id)}><Folder size={18} /><span>{stash.name}</span></button>)}
         </ActionMenu>}
       </nav>}
-      tools={<WorkspaceSelectionActions count={props.selectedCount} selectMode={props.selectMode} busy={props.busy} dragging={props.dragging}
+      tools={<WorkspaceSelectionActions count={props.selectedCount} folders={props.folderCount} selectMode={props.selectMode} busy={props.busy} dragging={props.dragging}
         onSelectMode={props.onSelectMode} onDeselect={props.onDeselect} onMove={props.onMove} onCreate={props.onCreate} removal={props.removal} onArrange={props.onArrange} />}>
       <div className="workspace-index-slot"><ContentIndexBadge enabled={props.clipEnabled} activeOnly onOpen={props.onSettings} /></div>
       <div className="workspace-view-controls" role="group" aria-label="Zoom and fit">
@@ -92,8 +92,8 @@ export default function WorkspaceBar(props: Props) {
         {page === 'main' && <>
           {props.error && <p className="workspace-error" role="alert">{props.error}</p>}
           {selected ? <><h3>Selection</h3>
-            <MenuItem icon={props.selectMode ? 'selected' : 'select'} label="Select multiple images" aria-pressed={props.selectMode} disabled={disabled} onClick={props.onSelectMode} />
-            {props.selectedCount === 1 && <MenuItem icon="inspect" label="View image" disabled={disabled} onClick={props.onInspect} />}
+            <MenuItem icon={props.selectMode ? 'selected' : 'select'} label="Select multiple images and folders" aria-pressed={props.selectMode} disabled={disabled} onClick={props.onSelectMode} />
+            {!props.folderCount && props.selectedCount === 1 && <MenuItem icon="inspect" label="View image" disabled={disabled} onClick={props.onInspect} />}
           </> : <><h3>{props.current ? 'This folder' : 'Board'}</h3>
             {props.current && <button type="button" className="action-menu__item" data-close-menu disabled={disabled} onClick={() => { setRename(true); }}><Pencil size={18} /><span>Rename folder</span></button>}</>}
           {props.current && <><MenuItem icon="moveToStash" label="Move folder…" disabled={disabled} onClick={() => props.onMoveFolder(props.current!.id)} /><EmptyStashAction key={props.current.id} name={props.current.name} empty={props.currentEmpty} busy={disabled} onDelete={() => props.onDelete(props.current!.id)} /></>}
@@ -110,8 +110,8 @@ export default function WorkspaceBar(props: Props) {
           <p><strong>Folder Sort {version}</strong></p>
           <p><b>Navigate</b> — pinch with two fingers to zoom and pan. Drag empty board space with one finger. Trackpad pinch also zooms the board. Hold Space and drag to pan with a mouse; Escape exits hand mode.</p>
           <p><b>Browse</b> — filters show project images independently of the open folder. Double-click or double-tap an image to inspect it.</p>
-          <p><b>Select</b> — Command-A (macOS) or Ctrl-A (Windows/Linux) selects all images on the focused board or in the filtered browser. Shift-click selects a range in the browser. Command-click (macOS) or Ctrl-click (Windows/Linux) adds or removes individual images. On the board, Shift-click toggles individual images; drag with Select enabled to use the lasso.</p>
-          <p><b>Arrange</b> — select images on the current board, then choose Row, Column or Collage. Only those images move; Undo restores their previous positions.</p>
+          <p><b>Select</b> — Command-A (macOS) or Ctrl-A (Windows/Linux) selects all images on the focused board or in the filtered browser. Shift-click selects a range in the browser. Command-click (macOS) or Ctrl-click (Windows/Linux) adds or removes individual images. On the board, Shift-click an image or folder to toggle it. Use Select to draw a box or tap individual items. Choose Done to drag a mixed selection.</p>
+          <p><b>Arrange</b> — drag a selected image or folder header to move the group on this board. Row, Column and Collage keep folders intact. Undo restores every position.</p>
           <p><b>Actions</b> — right-click an image, folder or empty area for its commands. Use Menu or Shift+F10 from the keyboard. Control-click also opens the menu on macOS.</p>
           <p><b>Create a folder</b> — hold one image over another, then release. Or select images and choose New folder.</p>
           <p><b>Move images</b> — drop onto a folder, or use Move to folder. Moving to the open board puts images in that folder. Drag a folder’s top image out to move it to the current board.</p>

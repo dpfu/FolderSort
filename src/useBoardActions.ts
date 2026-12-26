@@ -1,3 +1,4 @@
+import { reverseLayout, saveTileLayout } from './tileLayout';
 import * as React from 'react';
 import { placeImagesOnBoard, removeImagesFromBoard, restoreImageStates, type ImageRestoreState, type LibraryImage } from './libraryStore';
 import type { BoardEdit, BoardPlacementOptions, BoardSaveOutcome } from './boardEdit';
@@ -35,7 +36,28 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
     finally { onSaving(count => count - 1); }
   };
   const place = useStableCallback((moves: BoardMove[], options?: BoardPlacementOptions): BoardEdit => {
-    if (!projectId || !moves.length) return { status: 'unchanged' };
+    if (!projectId) return { status: 'unchanged' };
+    const layout = options?.layout;
+    if (layout) {
+      const changes = [...layout.images, ...layout.folders];
+      if (!changes.some(move => move.from.x !== move.x || move.from.y !== move.y)) return { status: 'unchanged' };
+      const arranging = options.intent === 'arrange';
+      const historyId = remember({ projectId, kind: 'layout', label: arranging ? 'Undo arrangement' : 'Undo selection move',
+        message: `${arranging ? 'Arranged' : 'Moved'} ${changes.length} items.`,
+        detail: 'Undo restores all tile positions.', restored: 'Previous positions restored.',
+        restore: () => saveTileLayout(projectId, reverseLayout(layout)) });
+      const positions = new Map(layout.images.map(move => [move.id, move]));
+      const persist = async () => {
+        await saveTileLayout(projectId, layout);
+        apply(image => {
+          const point = positions.get(image.id);
+          return point ? { ...image, boardX: point.x, boardY: point.y } : image;
+        });
+        return [];
+      };
+      return { status: 'accepted', completion: save(projectId, historyId, persist, 'Board saved.', new Map()) };
+    }
+    if (!moves.length) return { status: 'unchanged' };
     const arranging = options?.intent === 'arrange';
     const changes = new Map(moves.map(move => [move.id, move]));
     if (arranging && (moves.some(move => ![move.x, move.y].every(value => Number.isFinite(value) && value >= 0 && value <= 100_000)) ||

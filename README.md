@@ -6,7 +6,15 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.2.0** is the current release. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.3.0** is a local release candidate. The published version is 0.2.0. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+
+## Move a selection on the board
+
+1. Shift-click images and folder tiles, or choose **Select** and draw a box. On touchscreens, choose **Select** and tap the items. A green check marks each selected item.
+2. With folders selected, choose **Done** if Select mode is active. Drag a selected image or a folder header to move everything together. You can also choose **Arrange** and pick **Row**, **Column** or **Collage**.
+3. Press Escape to cancel a drag. Use **Undo** to restore the previous positions after a move.
+
+A folder counts as one tile. Its contents and internal layout stay intact. Dropping a mixed selection over another folder only changes positions on the current board. To change assignments, deselect the folders and work with images alone.
 
 ## Run locally
 

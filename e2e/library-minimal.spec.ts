@@ -893,7 +893,9 @@ test('drops a selected group on a category and selects a board area without movi
   await page.mouse.move(Math.min(...bounds.map(box => box.x)) - 15, Math.max(...bounds.map(box => box.y + box.height)) + 15, { steps: 12 });
   await expect(board.locator('.boardLasso')).toBeVisible();
   await page.mouse.up(); await page.keyboard.up('Shift');
-  await expect(board.locator('.isSelected')).toHaveCount(2);
+  await expect(board.locator('.card.isSelected')).toHaveCount(2);
+  await expect(board.locator('[data-board-group-id="details"]')).toHaveClass(/isSelected/);
+  expect([await first.boundingBox(), await second.boundingBox()]).toEqual(bounds);
 });
 
 test('workspace tools dismiss accessibly and sorted export keeps originals and CSV', async ({ page }) => {

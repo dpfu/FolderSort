@@ -53,14 +53,14 @@ for (const width of [1440, 1024]) {
     await browserCard(3).click(); await actions.getByRole('button', { name: 'Move to folder…', exact: true }).click();
     await page.getByRole('dialog', { name: 'Move to folder', exact: true }).getByRole('button', { name: 'Move photo-3.png to Second', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Folder Second', exact: true })).toContainText('1 image');
-    await expect(actions.getByRole('button', { name: 'Select multiple images', exact: true })).toBeFocused();
+    await expect(actions.getByRole('button', { name: 'Select multiple images and folders', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Undo image move', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Folder First', exact: true })).toContainText('2 images');
     await page.getByRole('button', { name: 'Open folder First', exact: true }).click();
     await expect(page.locator('[data-current-location]')).toHaveText('First');
     await navigateOverview(page);
     await browserCard(4).click(); await actions.getByRole('button', { name: 'Deselect images', exact: true }).click();
-    await expect(actions.getByRole('button', { name: 'Select multiple images', exact: true })).toBeFocused();
+    await expect(actions.getByRole('button', { name: 'Select multiple images and folders', exact: true })).toBeFocused();
     await bar.getByRole('button', { name: 'Board zoom', exact: true }).click();
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await expect(bar.getByRole('button', { name: 'Board zoom', exact: true })).toContainText('115%');

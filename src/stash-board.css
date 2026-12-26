@@ -71,3 +71,25 @@
 @media(max-width:700px){.sorting-workspace__draw-size-label{display:inline;font-size:10px;margin-right:3px}.sorting-workspace__tray-empty{max-width:calc(100% - 70px)}}
 .stash-browse-project{padding:3px 7px;border:1px solid #496451;border-radius:6px;background:#1c3827;color:#c0dfca;font-size:10px;cursor:pointer}
 .pile-overview__categories{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(420px,calc(100% - 28px));border:1px solid #587961;border-radius:16px;overflow:hidden;animation:none}
+
+.stash-tile.isSelected {
+  outline: 2px solid #75d69a;
+  outline-offset: 3px;
+}
+.stash-tile.isSelected::after {
+  content: "✓";
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  color: #10251a;
+  background: #75d69a;
+  font: 700 14px/1 system-ui;
+  pointer-events: none;
+}
+.stash-tile[data-board-drag-follower] { z-index: 4; transition: none; }
+.stash-tile.isSelected .stash-tile__top { cursor: grab; }
