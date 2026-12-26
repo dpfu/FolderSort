@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Browser-focused checks explicitly open the panel; new projects start collapsed. */
 export async function showImageBrowser(page: Page) {
@@ -116,14 +116,14 @@ export async function acceptSuggestionPreview(page: Page, method: 'clip' | 'colo
   const preview = page.getByRole('region', { name: 'Similar image suggestions', exact: true });
   await preview.getByRole('combobox', { name: 'Suggestion method', exact: true }).selectOption(method);
   await expect(preview).toHaveAttribute('aria-busy', 'false');
-  await preview.getByRole('button', { name: /^Add \d+$/ }).click();
+  await commitDraft(page, preview);
 }
 
 /** The random intake first opens a non-persistent board draft. */
 export async function acceptRandomPreview(page: Page) {
   const preview = page.getByRole('region', { name: 'Random image previews', exact: true });
   await expect(preview).toBeVisible();
-  await preview.getByRole('button', { name: /^Add \d+$/ }).click();
+  await commitDraft(page, preview);
   await expect(preview).toHaveCount(0);
 }
 
@@ -134,4 +134,18 @@ export async function saveProject(page: Page) {
   const button = page.getByRole('button', { name: 'Save project', exact: true });
   if (!await button.isVisible()) await openBoardActions(page);
   await button.click();
+}
+
+export async function startSample(page: Page, count: number) {
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
+  await expect(starter.getByRole('spinbutton')).toHaveValue(String(count));
+  await starter.getByRole('button', { name: 'Random sample', exact: true }).click();
+  await expect(page.locator('[data-suggestion-preview]')).toHaveCount(count);
+  await acceptRandomPreview(page);
+}
+
+export async function commitDraft(page: Page, preview: Locator) {
+  await preview.getByRole('button', { name: /^(Add|Review) \d+$/ }).click();
+  const review = page.getByRole('dialog', { name: 'Review images', exact: true });
+  if (await review.isVisible()) await review.getByRole('button', { name: /^Add \d+ to / }).click();
 }

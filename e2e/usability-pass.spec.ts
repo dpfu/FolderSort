@@ -2,7 +2,7 @@ import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import { mockClipInference } from './clipFixtures';
-import { fitBoard, openWorkspaceExport, showImageBrowser } from './menuBar';
+import { startSample, fitBoard, openWorkspaceExport, showImageBrowser } from './menuBar';
 
 const board = (page: Page) => page.getByTestId('board-root');
 const idle = (page: Page) =>
@@ -44,13 +44,13 @@ async function seed(page: Page, amount = 12, start = true) {
       ),
     })),
   );
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
   if (!start) {
     await expect(starter).toBeVisible();
     return;
   }
   await starter.getByRole('spinbutton').fill('1');
-  await starter.getByRole('button', { name: 'Add 1 image', exact: true }).click();
+  await startSample(page, 1);
   await idle(page);
   await expect(board(page).locator('.card[data-arriving]')).toHaveCount(0);
 }
@@ -282,11 +282,11 @@ test('starter shows overflow and random preview quantity survives dismissal and 
   page,
 }) => {
   await seed(page, 16, false);
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
   await starter.getByRole('spinbutton').fill('8');
   await expect(starter.locator('.board-starter__more')).toHaveText('+5 more');
   await page.screenshot({ path: test.info().outputPath('ux-pass-2026-11-09/starter-overflow.png') });
-  await starter.getByRole('button', { name: 'Add 8 images', exact: true }).click();
+  await startSample(page, 8);
   await idle(page);
   await page.getByRole('button', { name: 'Preview 8 random images', exact: true }).click();
   const count = page.getByRole('combobox', { name: 'Number of preview images', exact: true });

@@ -311,7 +311,7 @@ test('can analyze and sort on mobile when worker decoding is unavailable', async
   await acceptSuggestionPreview(page, 'color');
   await fitBoard(page);
   await expect(page.getByRole('region', { name: 'Sorting board area' }).locator('.card--sort')).toHaveCount(4);
-  await expect(page.getByRole('region', { name: 'Sorting board area' }).getByRole('group', { name: 'Card: b-other.png' })).toBeInViewport({ ratio: 1 });
+  for (const card of await page.getByRole('region', { name: 'Sorting board area' }).locator('.card--sort').all()) await expectInsideBoard(card);
 });
 
 /** A reference folder contains the seed; similar intake must move other images into it. */
@@ -451,7 +451,7 @@ test('starts sorting on first import, keeps later additions in the library, and 
   await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'one.png', mimeType: 'image/png', buffer: tinyPng });
   const workspace = page.getByRole('main', { name: 'Sorting workspace' });
   await expect(workspace).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Start with random images' }).getByRole('button', { name: 'Add 1 image', exact: true })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Start sorting' }).getByRole('button', { name: 'Random sample', exact: true })).toBeFocused();
   await expect(page.getByRole('region', { name: 'Image browser' })).toHaveClass(/is-collapsed/);
   await showImageBrowser(page);
   await expect(page.getByRole('region', { name: 'Image browser' }).locator('.card--sort')).toHaveCount(1);
@@ -1149,7 +1149,10 @@ test('touch suggestions use automatic CLIP preparation and preview exact additio
     expect(await page.evaluate(() => (window as unknown as { clipCounts: { models: number } }).clipCounts.models)).toBe(1);
     const planned = await board.locator('[data-suggestion-preview]').evaluateAll(nodes => nodes.map(node => ({ id: (node as HTMLElement).dataset.suggestionPreview!, x: parseInt((node as HTMLElement).style.left), y: parseInt((node as HTMLElement).style.top) })));
     expect(planned).toHaveLength(3);
-    await preview.getByRole('button', { name: 'Add 3', exact: true }).tap();
+    await preview.getByRole('button', { name: 'Review 3', exact: true }).tap();
+    const review = page.getByRole('dialog', { name: 'Review images' });
+    await expect(review.locator('[aria-pressed=true]')).toHaveCount(3);
+    await review.getByRole('button', { name: 'Add 3 to References', exact: true }).tap();
     await expect.poll(async () => {
       const db = await page.evaluate(async () => {
         const db = await new Promise<IDBDatabase>(resolve => { const r = indexedDB.open('sortboard-image-library-minimal', 2); r.onsuccess = () => resolve(r.result); });

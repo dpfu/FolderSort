@@ -1,6 +1,6 @@
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
-import { showImageBrowser, openBrowserFilters, openWorkspaceExport } from './menuBar';
+import { startSample, showImageBrowser, openBrowserFilters, openWorkspaceExport } from './menuBar';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
 
@@ -17,7 +17,7 @@ async function records(page: Page) {
 async function seed(page: Page) {
   await page.goto('/');
   await page.locator('input[accept="image/*"]').setInputFiles(Array.from({ length: 10 }, (_, i) => ({ name: `image-${i}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="${i % 2 ? '#b9aa89' : '#97bbaa'}"/><text x="30" y="80">Image ${i}</text></svg>`) })));
-  await page.getByRole('button', { name: 'Add 3 images', exact: true }).click();
+  await startSample(page, 3);
   await expect(page.locator('.sorting-workspace__save-state')).toHaveText('Saved');
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>(resolve => { const r = indexedDB.open('sortboard-image-library-minimal', 2); r.onsuccess = () => resolve(r.result); });

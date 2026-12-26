@@ -1,9 +1,10 @@
+import { startSample } from './menuBar';
 import { test, expect } from './persistentFixtures';
 
 test('Select mode lassos without Shift, Space still pans, and Escape restores image dragging', async ({ page }) => {
   await page.goto('/');
   await page.locator('input[accept="image/*"]').setInputFiles(Array.from({ length: 4 }, (_, i) => ({ name: `select-${i}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#a9bda2"/></svg>') })));
-  await page.getByRole('button', { name: 'Add 3 images', exact: true }).click();
+  await startSample(page, 3);
   await expect(page.locator('.sorting-workspace__save-state')).toHaveText('Saved');
   const board = page.getByTestId('board-root'), cards = board.locator('.card');
   await expect(cards).toHaveCount(3); await expect(board.locator('.card[data-arriving]')).toHaveCount(0);

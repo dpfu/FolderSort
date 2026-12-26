@@ -1,7 +1,9 @@
 import type { BoardEdit } from './boardEdit';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, LoaderCircle, Plus, X } from 'lucide-react';
+import PreviewAccept from './PreviewAccept';
+import { draftColumns, previewBounds, revealDraft } from './previewView';
+import { GripVertical, Plus, X } from 'lucide-react';
 import { useStableCallback } from './useStableCallback';
 import { usePreviewSession } from './usePreviewSession';
 import type { ImageThumbnailCache } from './imageThumbnails';
@@ -23,10 +25,10 @@ type Draft = { batch: PreviewBatch<SimilarMatch>; cohort?: string; origin?: Poin
 const emptyDraft = (): Draft => ({ batch: emptyPreviewBatch() });
 type Props = PreviewPlacementActions & {
   openRequest?: number; onOpenRequestHandled?: () => void;
-  referenceId: string; scopeId: string | null;
+  examples: string[]; destination: string; scopeId: string | null;
   count: number; onCount: (count: number) => void;
   queryKey: string; batches: Map<string, BoardMove[][]>;
-  thumbnailCache?: ImageThumbnailCache;
+  thumbnailCache: ImageThumbnailCache;
   clipEnabled: boolean; contentRevision: number;
   method: SimilarityMethod; disabled: boolean; images: Map<string, LibraryImage>; urls: Map<string, string>;
   board: React.RefObject<HTMLDivElement>; pane: React.RefObject<HTMLDivElement>;
@@ -65,12 +67,22 @@ export default function SimilarImageAdd(props: Props) {
   const visibleMoves = moves.filter(move => visibleIds.has(move.id));
   const retainedIds = new Set(previewMoves(state.data.batch, true).map(move => move.id));
   const retainedMatches = visibleMatches.filter(match => retainedIds.has(match.id)), retainedMoves = visibleMoves.filter(move => retainedIds.has(move.id));
-  const batchKey = `${scopeId || 'root'}:${props.referenceId}`;
+  const batchKey = JSON.stringify([scopeId, props.examples]);
   const choiceCopy = similarityCopy[choice];
 
   React.useLayoutEffect(() => { setCanvasHost(board.current?.querySelector<HTMLElement>('[data-testid="board-canvas"]') || null); }, [board]);
   React.useEffect(() => () => { latest.current.onThumbnails([]); }, []);
+  const columns = React.useRef(3);
+  const camera = React.useRef<{ x: number; y: number; zoom: number; left?: number; top?: number }>();
+  const toggle = (id: string) => session.update(draft => ({ ...draft, batch: togglePreview(draft.batch, id) }));
   const close = useStableCallback((restoreFocus = false) => {
+    if (session.accepting) return;
+    const accepted = session.accepted;
+    const view = camera.current, node = board.current;
+    if (!accepted && view && node && view.zoom === zoom && node.scrollLeft === view.left && node.scrollTop === view.top) {
+      node.scrollTo(view.x, view.y);
+    }
+    camera.current = undefined;
     if (!session.close(emptyDraft())) return;
     latest.current.onThumbnails([]);
     if (restoreFocus) requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
@@ -97,7 +109,7 @@ export default function SimilarImageAdd(props: Props) {
       // keep their positions/history so Undo can restore them.
       const slotCount = previous.slots.length ? amount : Math.min(amount, result.length);
       const batch = resizePreview({ ...previous, pool: result },
-        placeAnchoredBatch(Array.from({ length: slotCount }, (_, i) => String(i)), origin), id => allowed(latest.current.images.get(id)));
+        placeAnchoredBatch(Array.from({ length: slotCount }, (_, i) => String(i)), origin, columns.current), id => allowed(latest.current.images.get(id)));
       session.resolve(task, { ...current, batch, cohort: cacheKey }, result.length ? '' : 'No images available in this search.');
       latest.current.onThumbnails(previewMoves(batch).map(move => move.id));
       if (!result.length) cache.current.delete(cacheKey);
@@ -108,12 +120,17 @@ export default function SimilarImageAdd(props: Props) {
   });
   const show = (focusControls: boolean) => {
     if (disabled || session.open) return;
-    const reference = positions.get(props.referenceId); if (!reference) return;
+    const references = props.examples.flatMap(id => positions.get(id) || []);
+    if (!references.length) return;
+    const reference = references.reduce((right, point) => point.x > right.x ? point : right);
     const origin = nextSuggestionOrigin(reference, batches.get(batchKey) || [], move => {
       const image = images.get(move.id);
       return !!image && imageOnScopeBoard(image, scopeId) && image.boardX === move.x && image.boardY === move.y;
     });
+    columns.current = draftColumns(pane.current ? previewBounds(pane.current).width : 0, zoom);
     if (!session.show({ ...emptyDraft(), origin })) return;
+    const node = board.current;
+    if (node) camera.current = { x: node.scrollLeft, y: node.scrollTop, zoom };
     dockOffset.current = { x: 0, y: 0 }; setDraftAnnouncement(''); void load(method, count);
     if (focusControls) requestAnimationFrame(() => panel.current?.querySelector('select')?.focus({ preventScroll: true }));
   };
@@ -189,19 +206,27 @@ export default function SimilarImageAdd(props: Props) {
       control.style.left = Math.max(bounds.left + 8, Math.min(bounds.right - control.offsetWidth - 8, left)) + 'px';
       control.style.top = Math.max(bounds.top + 8, Math.min(limit - control.offsetHeight, top - control.offsetHeight - 12)) + 'px';
     };
+    const view = camera.current, node = board.current;
+    if (view && node && view.left === undefined && !loading && visibleMoves.length && pane.current && panel.current) {
+      if (node.scrollLeft === view.x && node.scrollTop === view.y && zoom === view.zoom) {
+        revealDraft(node, pane.current, panel.current, visibleMoves, zoom);
+        view.left = node.scrollLeft;
+        view.top = node.scrollTop;
+      } else camera.current = undefined;
+    }
     place(); const observer = new ResizeObserver(place);
     if (panel.current) observer.observe(panel.current); if (pane.current) observer.observe(pane.current);
     const frame = previews.current?.querySelector('.board-preview-frame'); if (frame) observer.observe(frame);
-    const camera = new MutationObserver(place), canvas = board.current?.querySelector('[data-testid="board-canvas"]');
-    if (canvas) camera.observe(canvas, { attributes: true, attributeFilter: ['style'] });
+    const watcher = new MutationObserver(place), canvas = board.current?.querySelector('[data-testid="board-canvas"]');
+    if (canvas) watcher.observe(canvas, { attributes: true, attributeFilter: ['style'] });
     window.addEventListener('scroll', place, true); window.addEventListener('resize', place);
-    return () => { observer.disconnect(); camera.disconnect(); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+    return () => { observer.disconnect(); watcher.disconnect(); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
   }, [open, moves, zoom, notice, loading]);
 
   const moveDraft = (point: Point) => {
     const origin = { x: Math.max(0, point.x), y: Math.max(0, point.y) };
     session.update(draft => {
-      const points = placeAnchoredBatch(draft.batch.slots.map((_, i) => String(i)), origin);
+      const points = placeAnchoredBatch(draft.batch.slots.map((_, i) => String(i)), origin, columns.current);
       return { ...draft, origin, batch: { ...draft.batch, slots: draft.batch.slots.map((slot, index) => ({ ...slot, x: points[index].x, y: points[index].y })) } };
     });
   };
@@ -221,17 +246,19 @@ export default function SimilarImageAdd(props: Props) {
   };
 
   return <>
-    <button ref={button} type="button" className="similar-image-add" aria-label="Show related image suggestions"
-      title="Preview related images beside this image" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled}
+    <button ref={button} type="button" className={props.examples.length > 1 ? 'selection-similar' : 'similar-image-add'}
+      aria-label={props.examples.length > 1 ? undefined : 'Show related image suggestions'}
+      title="Preview matches to the closest selected example" aria-expanded={open} aria-controls={open ? id : undefined} disabled={disabled}
       onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); show(event.detail === 0); }}>
-      <Plus size={20} aria-hidden="true" />
+      {props.examples.length > 1 ? `Find similar (${props.examples.length})` : <Plus size={20} aria-hidden="true" />}
     </button>
     {open && <BoardImagePreviews host={canvasHost} previewRef={previews} moves={visibleMoves} images={images} urls={urls}
       thumbnails={thumbnailCache} label="Previewed suggestions" slots={state.data.batch.slots} disabled={disabled || loading || adding} zoom={zoom}
-      onToggle={id => session.update(draft => ({ ...draft, batch: togglePreview(draft.batch, id) }))} onDrop={(id, point, anchor) => placeOne(id, () => latest.current.onPlace(id, point, anchor))}
+      onToggle={toggle} onDrop={(id, point, anchor) => placeOne(id, () => latest.current.onPlace(id, point, anchor))}
       onView={props.onViewPreview} onAddOne={(id, point) => placeOne(id, () => latest.current.onPlaceInto(id, scopeId, point))} onMoveOne={id => props.onMovePreview(id, destination => placeOne(id, () => latest.current.onPlaceInto(id, destination)))} onHover={props.onHover} />}
     {open && portal && createPortal(<section ref={panel} id={id} role="region" aria-label="Similar image suggestions" className={'board-suggestions' + (draggingDraft ? ' is-moving' : '')}
       aria-busy={loading || adding} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+      {props.examples.length > 1 && <div className="board-suggestions__summary">Closest to any of {props.examples.length} selected examples</div>}
       <div className="board-suggestions__controls">
         <button type="button" className="board-suggestions__grip" aria-label="Move suggestions" title="Drag suggestions · Arrow keys to move, Shift for larger steps"
           disabled={disabled || loading || adding || !visibleMoves.length}
@@ -268,9 +295,9 @@ export default function SimilarImageAdd(props: Props) {
           onChange={event => { const amount = Number(event.currentTarget.value); props.onCount(amount); void load(choice, amount); }}>
           {Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
         </select>
-        <button type="button" className="board-suggestions__accept" disabled={disabled || loading || adding || !retainedMoves.length} onClick={() => void accept()}>
-          {loading || adding ? <LoaderCircle size={16} className="is-spinning" /> : <Plus size={17} />}{loading ? 'Finding…' : matches.length ? 'Add ' + retainedMoves.length : 'No suggestions'}
-        </button>
+        <PreviewAccept className="board-suggestions__accept" previews={previews} pane={pane} images={images} thumbnails={thumbnailCache}
+          moves={visibleMoves} retained={retainedMoves} destination={props.destination} busy={disabled} adding={adding} loading={loading}
+          onToggle={toggle} onAccept={accept} />
         <button type="button" className="board-suggestions__close" aria-label="Close similar image suggestions" title="Dismiss suggestions" disabled={adding} onClick={() => close(true)}><X size={16} /></button>
       </div>
       {!!draftAnnouncement && !loading && !notice && <span className="sorting-workspace__visually-hidden" role="status">{draftAnnouncement}</span>}

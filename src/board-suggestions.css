@@ -40,3 +40,7 @@
 .preview-image-drag>img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 12px #000a)}
 @keyframes preview-photo-in{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.board-suggestion>img{transition:none;animation:none}}
+.selection-similar { position:absolute; z-index:8; top:12px; left:50%; transform:translateX(-50%); padding:10px 16px; border:1px solid #7ba18c; border-radius:20px; background:var(--raised); color:var(--accent); cursor:pointer; font:600 14px system-ui; white-space:nowrap; box-shadow:0 4px 14px #0004 }
+.selection-similar[aria-expanded=true] { visibility:hidden }
+.selection-similar:disabled { display:none }
+.board-suggestions__summary { padding:2px 6px 6px; color:var(--text-muted) }

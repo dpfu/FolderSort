@@ -1,7 +1,8 @@
 import type { BoardEdit } from './boardEdit';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Shuffle, X } from 'lucide-react';
+import PreviewAccept from './PreviewAccept';
+import { Shuffle, X } from 'lucide-react';
 import BoardImagePreviews from './BoardImagePreviews';
 import { capturePreviewFrameExit } from './previewFrame';
 import { placeInPlaceBatch, readIntakeView } from './imageIntakeLayout';
@@ -26,7 +27,7 @@ export default function RandomImageAdd({ candidateIds, count, board, pane, zoom,
   const controls = React.useRef<HTMLElement>(null), previews = React.useRef<HTMLDivElement>(null);
   const [canvasHost, setCanvasHost] = React.useState<HTMLElement | null>(null);
   const [amount, setAmount] = React.useState(() => Math.max(1, Math.min(MAX_RANDOM_BATCH, count, candidateIds.length)));
-  const [pool] = React.useState(() => shuffled(candidateIds).map(id => ({ id })));
+  const [pool] = React.useState(() => candidateIds.map(id => ({ id })));
   const { session, state } = usePreviewSession(emptyPreviewBatch<{ id: string }>(), true);
   const owned = React.useRef(new Map<string, string>());
   const allowed = (id: string) => { const image = current.current.images.get(id); return image?.categoryId === null && image.rootOnBoard === false && (!owned.current.has(id) || owned.current.get(id) === previewLocation(image)); };
@@ -37,7 +38,7 @@ export default function RandomImageAdd({ candidateIds, count, board, pane, zoom,
   const close = useStableCallback((focus: boolean = false) => { if (session.close(emptyPreviewBatch())) current.current.onClose(focus); });
   React.useLayoutEffect(() => {
     setCanvasHost(board.current?.querySelector<HTMLElement>('[data-testid="board-canvas"]') || null);
-    const view = readIntakeView(board.current, pane.current, zoom);
+    const view = readIntakeView(board.current, pane.current, zoom, 96);
     if (view) session.update(batch => {
       const points = placeInPlaceBatch(Array.from({ length: amount }, (_, i) => String(i)), view);
       // Explicit quantity changes retain choices and use the existing fitted
@@ -77,22 +78,24 @@ export default function RandomImageAdd({ candidateIds, count, board, pane, zoom,
     const ids = [...shuffled(available.filter(id => !seen.has(id))), ...shuffled(available.filter(id => seen.has(id)))];
     session.update(batch => reconcilePreview({ slots: batch.slots.map(slot => ({ ...slot, item: undefined, included: true, history: [] })), pool: ids.map(id => ({ id })) }, allowed));
   };
+  const toggle = (id: string) => session.update(batch => togglePreview(batch, id));
+  const accept = () => {
+    if (disabled) return;
+    const task = session.accept(); if (!task) return;
+    const finishFrame = capturePreviewFrameExit(previews.current);
+    try {
+      if (current.current.onAccept(retained).status === 'accepted') { session.resolve(task, session.current.data); finishFrame(); close(true); }
+      else session.reject(task, 'The board changed. Preview these images again before adding them.');
+    } catch (cause) { session.reject(task, cause instanceof Error ? cause.message : 'Could not add these images.'); }
+  };
   return <>
     <BoardImagePreviews host={canvasHost} previewRef={previews} moves={moves} slots={state.data.slots} images={images} urls={urls} thumbnails={thumbnails} label="Random image previews"
-      disabled={disabled || adding} zoom={zoom} onToggle={id => session.update(batch => togglePreview(batch, id))} onDrop={(id, point, anchor) => placeOne(id, () => current.current.onPlace(id, point, anchor))} onHover={onHover}
+      disabled={disabled || adding} zoom={zoom} onToggle={toggle} onDrop={(id, point, anchor) => placeOne(id, () => current.current.onPlace(id, point, anchor))} onHover={onHover}
       onView={onViewPreview} onAddOne={(id, point) => placeOne(id, () => onPlaceInto(id, null, point))} onMoveOne={id => onMovePreview(id, destination => placeOne(id, () => onPlaceInto(id, destination)))} />
     {host && createPortal(<section ref={controls} className="staging-preview" role="region" aria-label="Random image previews"
       onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
-      <button type="button" className="staging-preview__accept" disabled={disabled || adding || !retained.length}
-        onClick={() => {
-          if (disabled) return;
-          const task = session.accept(); if (!task) return;
-          const finishFrame = capturePreviewFrameExit(previews.current);
-          try {
-            if (current.current.onAccept(retained).status === 'accepted') { session.resolve(task, session.current.data); finishFrame(); close(true); }
-            else session.reject(task, 'The board changed. Preview these images again before adding them.');
-          } catch (cause) { session.reject(task, cause instanceof Error ? cause.message : 'Could not add these images.'); }
-        }}><Plus size={18} />{`Add ${retained.length}`}</button>
+      <PreviewAccept className="staging-preview__accept" previews={previews} pane={pane} images={images} thumbnails={thumbnails}
+        moves={moves} retained={retained} destination="Staging" busy={disabled} adding={adding} onToggle={toggle} onAccept={accept} />
       <select aria-label="Number of preview images" value={amount} disabled={disabled || adding || !available.length}
         onChange={event => { const value = Number(event.currentTarget.value); setAmount(value); onCount(value); }}>
         {Array.from({ length: Math.max(amount, Math.min(MAX_RANDOM_BATCH, available.length)) }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}

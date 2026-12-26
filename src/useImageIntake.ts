@@ -1,6 +1,6 @@
 import { useTimedValue } from './useTimedValue';
 import * as React from 'react';
-import { arrangeBoardBatch } from './pileLayout';
+import { arrangeBoardBatch, arrangeVisibleBatch } from './pileLayout';
 import { imageOnScopeBoard } from './stashBoard';
 import type { LibraryImage } from './libraryStore';
 import type { CategoryBoardGroup } from './categoryBoard';
@@ -24,7 +24,7 @@ export function useImageIntake({ images, scopeId, zoom, bottomInset = 0, board, 
   const animate = useStableCallback((ids: string[]) => setArrival({ phase: 'arriving', ids: ids.slice(0, 24), origins: new Map() }));
   const settle = useStableCallback((moves: BoardMove[]) => setArrival({ phase: 'arriving', ids: moves.slice(0, 24).map(move => move.id),
     origins: new Map(moves.slice(0, 24).map((move, index) => [move.id, { x: move.x, y: move.y, delay: Math.min(index, 5) * .025, inPlace: true }])) }));
-  const add = useStableCallback((ids: string[], _origin?: DOMRect) => {
+  const add = useStableCallback((ids: string[], source: 'browser' | 'collection') => {
     const byId = new Map(images.map(image => [image.id, image]));
     const eligible = [...new Set(ids)].filter(id => { const image = byId.get(id); return image && !imageOnScopeBoard(image, scopeId); });
     const view = readIntakeView(board.current, pane.current, zoom, bottomInset);
@@ -35,8 +35,15 @@ export function useImageIntake({ images, scopeId, zoom, bottomInset = 0, board, 
     const originX = Math.min(90000, Math.max(16, view.x)), originY = Math.min(16000, Math.max(16, view.y));
     const reservedStacks = () => groups.flatMap(group => Array.from({ length: Math.ceil(group.height / SIZE) }, (_, row) =>
       Array.from({ length: Math.ceil(group.width / SIZE) }, (_, column) => ({ x: group.x + column * SIZE, y: group.y + row * SIZE }))).flat());
-    const moves = eligible.length <= 24 ? placeInPlaceBatch(eligible, view)
-      : arrangeBoardBatch(eligible, [...cards, ...reservedStacks()], { x: originX, y: originY }, columns);
+    let moves: BoardMove[];
+    if (eligible.length > 24) {
+      moves = arrangeBoardBatch(eligible, [...cards, ...reservedStacks()], { x: originX, y: originY }, columns);
+    } else if (source === 'collection' && (cards.length || groups.length)) {
+      const occupied = cards.map(({ x, y }) => ({ x, y, width: SIZE, height: SIZE }));
+      moves = arrangeVisibleBatch(eligible, [...occupied, ...groups], view);
+    } else {
+      moves = placeInPlaceBatch(eligible, view);
+    }
     settle(moves); onPlace(moves);
     return moves.length;
   });

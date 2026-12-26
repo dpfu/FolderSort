@@ -57,7 +57,8 @@ import { fitBoardView, revealBoardItem, MIN_BOARD_ZOOM } from './stashView';
 import { useImageIntake, type BoardMove } from './useImageIntake';
 import { useBoardReveal } from './useBoardReveal';
 import BoardStarter from './BoardStarter';
-import { clampBatch, randomBatch, usePreviewCount, useRootIntake } from './useRootIntake';
+import { CollectionPicker, type CollectionView } from './ImageChoices';
+import { randomBatch, usePreviewCount, useRootIntake } from './useRootIntake';
 import { similarityCandidates } from './similarityScope';
 import { useWorkspaceSelection } from './useWorkspaceSelection';
 import { useWorkspaceActionFocus } from './useWorkspaceActionFocus';
@@ -135,6 +136,7 @@ export default function SortingWorkspace({
   const [folderMoveError, setFolderMoveError] = React.useState('');
   const [previewDragging, setPreviewDragging] = React.useState(false);
   const [intakeHost, setIntakeHost] = React.useState<HTMLDivElement | null>(null);
+  const [collection, setCollection] = React.useState<CollectionView>();
   const [randomDraft, setRandomDraft] = React.useState<{ ids: string[]; serial: number } | null>(null);
   const randomSerial = React.useRef(0);
   const navigationSceneRef = React.useRef<HTMLDivElement>(null);
@@ -721,10 +723,11 @@ export default function SortingWorkspace({
     if (restoreFocus) focusAction('intake');
   };
   React.useEffect(() => { setRandomDraft(null); }, [scopeId]);
-  const previewRandomImages = (ids: string[]) => {
+  const previewRandomImages = (ids: string[], first = false) => {
     if (busy || saving || scopeId !== null) return;
     rootIntake.dismiss(); clearSelection();
-    setRandomDraft({ ids, serial: ++randomSerial.current });
+    const sample = first ? new Set(starterSample) : undefined;
+    setRandomDraft({ ids: sample ? [...sample, ...shuffled(ids.filter(id => !sample.has(id)))] : shuffled(ids), serial: ++randomSerial.current });
   };
   const acceptRandomPreview = (moves: BoardMove[]): BoardEdit => {
     if (busy || saving || scopeId !== null || !moves.length) return { status: 'unchanged' };
@@ -739,11 +742,11 @@ export default function SortingWorkspace({
     setAnalysisNotice(`Added ${moves.length} ${moves.length === 1 ? 'image' : 'images'} to Staging.`);
     return edit;
   };
-  const addMarkedToBoard = (ids: string[], origin?: DOMRect) => {
+  const addMarkedToBoard = (ids: string[], source: 'browser' | 'collection' = 'browser') => {
     if (busy || saving) return;
     framedFolders.add(scopeId || 'root');
     const incoming = ids.filter(id => { const image = imageById.get(id); return image && !imageOnScopeBoard(image, scopeId); });
-    const added = intake.add(ids, origin);
+    const added = intake.add(ids, source);
     if (added) {
       raiseIncoming(incoming);
       rootIntake.dismiss();
@@ -753,16 +756,6 @@ export default function SortingWorkspace({
       setAnalysisNotice(`${scopeId === null && ids.every(id => imageById.get(id)?.categoryId === null) ? 'Added' : 'Moved'} ${added.toLocaleString()} ${added === 1 ? 'image' : 'images'} ${scopeId === null ? 'to Staging' : `into ${currentStash?.name.split('/').at(-1)}`}.`);
     }
   };
-  const addRandomImages = (origin: DOMRect, candidateIds?: string[]) => {
-    if (busy || saving || scopeId !== null) return;
-    const pending = new Set(imagesRef.current.filter(image => image.categoryId === null && image.rootOnBoard === false).map(image => image.id));
-    const eligible = (candidateIds || starterSample).filter(id => pending.has(id));
-    if (!eligible.length) return;
-    const count = clampBatch(rootIntake.count, eligible.length);
-    addMarkedToBoard(candidateIds ? randomBatch(eligible, count) : eligible.slice(0, count), origin);
-    if (candidateIds) focusAction('intake');
-  };
-
   const assignCategory = async (ids: string[], categoryId: string | null, name?: string, options?: { point?: Point }) => {
     if (folderTask.running || busy || saving || !ids.length) return;
     const latest = new Map(imagesRef.current.map(image => [image.id, image]));
@@ -957,7 +950,7 @@ export default function SortingWorkspace({
     const allHere = targets.every(item => imageOnScopeBoard(item, scopeId)), multiple = ids.length > 1;
     const actions: ContextAction[] = [];
     if (!multiple) actions.push({ id: 'view', label: 'View image', run: () => onOpenImage(image, { ids: displayedIds, parentId: scopeId }) });
-    if (source === 'board' && !multiple) actions.push({ id: 'preview', label: 'Preview related images', disabled: !canFindSimilar,
+    if (source === 'board' && allHere) actions.push({ id: 'preview', label: multiple ? 'Find similar' : 'Preview related images', disabled: !canFindSimilar,
       run: () => { setRandomDraft(null); setRelatedRequest(previous => ({ id, serial: (previous?.serial || 0) + 1 })); } });
     if (source === 'browser') actions.push({ id: 'place', label: allHere ? 'Locate on board' : scopeId === null ? targets.filter(item => !imageOnScopeBoard(item, scopeId)).every(item => item.categoryId === null) ? 'Add to staging' : 'Move to staging' : `Move to “${currentStash?.name.split('/').at(-1)}”`,
       run: () => allHere ? revealImages(ids) : addMarkedToBoard(ids) });
@@ -995,6 +988,16 @@ export default function SortingWorkspace({
   const viewPreview = (id: string) => { const image = imageById.get(id); if (image) onOpenImage(image, { ids: [id], parentId: scopeId }); };
   const previewPlacement = { onPlaceInto: placePreviewInto, onViewPreview: viewPreview,
     onMovePreview: (id: string, place: (destination: string | null) => Promise<boolean>) => setPreviewMove({ id, place }) };
+  const examples = !hasFolders && !dragging && !browserPanel.expanded && selectedImages.every(image => imageOnScopeBoard(image, scopeId))
+    ? selectedImages.map(image => image.id) : [];
+  const suggestions = examples.length ? <SimilarImageAdd {...previewPlacement} onOpenRequestHandled={() => setRelatedRequest(undefined)} openRequest={relatedRequest && examples.includes(relatedRequest.id) ? relatedRequest.serial : undefined} key={JSON.stringify([scopeId, examples])} examples={examples} destination={currentStash?.name.split('/').at(-1) || 'Staging'} scopeId={scopeId}
+            method={similarityMethod} clipEnabled={clipEnabled} contentRevision={clipRevision} count={relatedCount.count} onCount={relatedCount.setCount}
+            queryKey={suggestionCandidateIds} batches={suggestionBatches.current}
+            disabled={!canFindSimilar || busy || saving} images={imageById} urls={objectUrls} thumbnailCache={thumbnails} portal={workspaceRef.current}
+            board={boardRef} pane={boardPaneRef} positions={suggestionPositions} groups={categoryLayout.groups} zoom={zoom}
+            onPreview={(method, count) => findSimilarImages(examples, method, count)}
+            onAdd={acceptSimilarPreview} onPlace={placePreview} onHover={previewHover}
+            onMethod={changeSimilarityMethod} onThumbnails={previewThumbnails} /> : null;
   const renamingFolder = categories.find(folder => folder.id === renameFolderId);
   return <ContextMenuProvider value={contextMenu.open}><main ref={workspaceRef} tabIndex={-1} className={`sorting-workspace sorting-workspace--stashes sorting-workspace--shell sorting-workspace--browser has-folder-sidebar${multiSelect ? ' is-selecting' : ''}${browserPanel.expanded ? ' is-browser-expanded' : ''}${browserPanel.collapsed ? ' is-browser-collapsed' : ''}`} aria-label="Sorting workspace"
     style={{ '--image-browser-width': `${browserPanel.collapsed ? 48 : browserPanel.width}px`, '--pile-board-height': `${workspaceSize.height - 56}px`, '--folder-sidebar-width': `${folderSidebar.width}px`, '--folder-sidebar-space': `${folderSidebar.open ? folderSidebar.width : 48}px` } as React.CSSProperties}
@@ -1061,7 +1064,7 @@ export default function SortingWorkspace({
       onOrder={changePileOrder} onReverse={reversePileOrder} onShuffle={shufflePile} onSelect={selectBrowserImage}
       onImageContext={imageContext} onSelectAll={selectBrowserImages} onDeselect={clearSelection}
       onAdd={addMarkedToBoard} onShow={revealImages} onBringToFront={bringToFront} starterActive={showStarter} onFilterChange={() => { closeRandomDraft(); rootIntake.dismiss(); }}
-      intakeHost={intakeHost} randomBatch={scopeId === null ? { previewing: !!randomDraft, count: rootIntake.count, onCount: rootIntake.setCount, onAdd: ids => previewRandomImages(ids) } : undefined}
+      intakeHost={intakeHost} randomBatch={scopeId === null ? { onBrowse: setCollection, previewing: !!randomDraft, count: rootIntake.count, onCount: rootIntake.setCount, onAdd: ids => previewRandomImages(ids) } : undefined}
       onOpen={(image, ids) => onOpenImage(image, { ids, parentId: scopeId })}
       onDragStart={onBrowserDragStart} onDragMove={onDragMove} onDragEnd={onDragEnd} onDrop={onBrowserMoveEnd} onInteracting={clipInteraction} />
     <section className="sorting-workspace__board-region" data-board-location={scopeId === null ? 'staging' : 'folder'} aria-label="Sorting workspace board">
@@ -1076,18 +1079,11 @@ export default function SortingWorkspace({
         boardBackground={<StashBoardLayer thumbnailCache={thumbnails} groups={visibleGroups} urls={objectUrls} zoom={zoom} busy={busy || saving || arrangement.running}
           selection={{ ids: folderIds, active: multiSelect, toggle: toggleFolder }} hoverId={folderDropHover || hoverCategoryId} pulseId={pulseCategoryId} editingId={editingStashId}
           images={imageById} onImageStart={onStashDragStart} onImageMove={onDragMove} onImageEnd={onDragEnd} onImageDrop={onStashImageDrop} onOpen={navigateStash} onRename={onRenameStash} onFinishNaming={id => setEditingStashId(current => current === id ? null : current)} onRequestMove={requestFolderMove} onDelete={deleteEmptyStash} onMove={moveCategoryGroup} onPreviewMove={previewGroupMove} onCancelMove={resetGroupPreview} />}
-        cardAction={!hasFolders && selectedImages.length === 1 && imageOnScopeBoard(selectedImages[0], scopeId) && !dragging ? {
+        cardAction={examples.length === 1 ? {
           id: selectedImages[0].id,
           element: <BoardImageActions label={scopeId === null ? 'Remove image from staging' : `Remove image from “${currentStash?.name.split('/').at(-1)}”`}
             disabled={busy || saving} onRemove={() => removeFromBoard([selectedImages[0].id])}>
-            <SimilarImageAdd {...previewPlacement} onOpenRequestHandled={() => setRelatedRequest(undefined)} openRequest={relatedRequest?.id === selectedImages[0].id ? relatedRequest.serial : undefined} key={`${scopeId}:${selectedImages[0].id}`} referenceId={selectedImages[0].id} scopeId={scopeId}
-            method={similarityMethod} clipEnabled={clipEnabled} contentRevision={clipRevision} count={relatedCount.count} onCount={relatedCount.setCount}
-            queryKey={suggestionCandidateIds} batches={suggestionBatches.current}
-            disabled={!canFindSimilar || busy || saving} images={imageById} urls={objectUrls} thumbnailCache={thumbnails} portal={workspaceRef.current}
-            board={boardRef} pane={boardPaneRef} positions={suggestionPositions} groups={categoryLayout.groups} zoom={zoom}
-            onPreview={(method, count) => findSimilarImages(selectedImages[0].id, method, count)}
-            onAdd={acceptSimilarPreview} onPlace={placePreview} onHover={previewHover}
-            onMethod={changeSimilarityMethod} onThumbnails={previewThumbnails} /></BoardImageActions>,
+            {suggestions}</BoardImageActions>,
         } : undefined}
         selectedCardIds={[...selectedIds]} cardCategoryColors={imageColors}  selectionOnly={multiSelect}
         viewScale={zoom} viewCenter={cameraCenter || initialCenter} worldSize={worldSize} panEnabled onViewChange={updateBoardWindow}
@@ -1105,8 +1101,9 @@ export default function SortingWorkspace({
         onDragScreenMove={onDragMove} onDragScreenEnd={onDragEnd} />
       {!showStarter && !randomDraft && !boardCards.length && !categoryLayout.groups.length && <p className="workspace-empty-board">{scopeId === null ? 'Add a few images to Staging to start sorting.' : 'This folder is empty. Move images here from the browser, or create a folder.'}</p>}
       </div>
+      {examples.length > 1 && suggestions}
       <AnimatePresence>{showStarter && <BoardStarter key="starter" count={rootIntake.count} available={pendingRootIds.length} previewIds={starterSample.slice(0, 3)} thumbnails={thumbnails}
-        busy={busy || saving} onCount={rootIntake.setCount} onStart={addRandomImages} onDismiss={rootIntake.dismiss} />}</AnimatePresence>
+        busy={busy || saving} onCount={rootIntake.setCount} onBrowse={setCollection} onStart={() => previewRandomImages(pendingRootIds, true)} onDismiss={rootIntake.dismiss} />}</AnimatePresence>
       <div className="staging-intake-host" ref={setIntakeHost} />
       {randomDraft && scopeId === null && <RandomImageAdd {...previewPlacement} key={randomDraft.serial} candidateIds={randomDraft.ids} count={rootIntake.count}
         board={boardRef} pane={boardPaneRef} zoom={zoom} host={intakeHost} images={imageById} thumbnails={thumbnails} urls={objectUrls}
@@ -1122,6 +1119,13 @@ export default function SortingWorkspace({
     <FolderSidebar categories={categories} currentId={scopeId} view={folderSidebar} onView={setFolderSidebar} busy={busy || saving}
       dragging={!!dragging || !!folderDragId || previewDragging} dragFolderId={folderDragId}
       onNavigate={navigateStash} onFolderActions={folderActions} onCreateTop={() => createStash([], undefined, undefined, null)} onRequestMove={requestFolderMove} onDrag={sidebarFolderDrag} onDrop={dropSidebarFolder} />
+    {collection && scopeId === null && <CollectionPicker view={collection} thumbnails={thumbnails} images={orderedImages}
+      busy={busy || saving} onClose={() => setCollection(undefined)} onAdd={ids => {
+        const pending = new Set(pendingRootIds);
+        if (busy || saving || !ids.length || !ids.every(id => pending.has(id))) return;
+        addMarkedToBoard(ids, 'collection');
+        setCollection(undefined);
+      }} />}
     {renamingFolder && <FolderRenameDialog key={renamingFolder.id} folder={renamingFolder} busy={busy || saving} onRename={onRenameStash} onClose={() => setRenameFolderId(null)} />}
     {contextMoveIds && <StashPicker categories={categories} images={images} selected={images.filter(image => contextMoveIds.includes(image.id))} busy={busy || saving}
       onClose={() => setContextMoveIds(null)} onChoose={async id => { await assignCategory(contextMoveIds, id); }} />}

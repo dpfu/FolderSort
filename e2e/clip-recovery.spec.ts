@@ -1,6 +1,6 @@
 import { test, expect } from './persistentFixtures';
 import { mockClipInference } from './clipFixtures';
-import { backToProject } from './menuBar';
+import { startSample, backToProject } from './menuBar';
 
 test('restored model interruption keeps sorting available and retries only on request', async ({ page }) => {
   await mockClipInference(page);
@@ -15,8 +15,8 @@ test('restored model interruption keeps sorting available and retries only on re
     name: `image-${index}.svg`, mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect width="200" height="150" fill="#c49871"/></svg>'),
   })));
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
-  await starter.getByRole('button', { name: 'Add 3 images', exact: true }).click();
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
+  await startSample(page, 3);
   await expect(page.locator('.sorting-workspace__board .card')).toHaveCount(3);
   await expect(page.locator('.sorting-workspace__save-state')).toHaveText('Saved');
   const geometry = () => page.locator('.sorting-workspace__board .card').evaluateAll(cards => cards.map(card => {

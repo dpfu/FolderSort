@@ -1,4 +1,4 @@
-import { acceptRandomPreview, acceptSuggestionPreview, showImageBrowser, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
+import { startSample, acceptRandomPreview, acceptSuggestionPreview, showImageBrowser, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -13,7 +13,7 @@ async function seed(page: Page) {
   await page.locator('input[accept="image/*"]').setInputFiles(Array.from({ length: 8 }, (_, index) => ({
     name: `image-${index}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="${['#a4c6cc','#c1cc9b','#d2ad96'][index % 3]}"/><circle cx="${index * 20 + 40}" cy="80" r="30" fill="#456553"/></svg>`),
   })));
-  await page.getByRole('button', { name: 'Add 3 images', exact: true }).click(); await idle(page);
+  await startSample(page, 3); await idle(page);
   await expect(board(page).locator('.card')).toHaveCount(3);
   await expect(browser(page)).toHaveClass(/is-collapsed/);
   await showImageBrowser(page);
@@ -80,7 +80,7 @@ for (const width of [1440, 390]) test(`emptying Staging keeps the persistent bat
   await expect(intake(page)).toBeVisible();
   await page.getByRole('button', { name: 'Remove from staging', exact: true }).click(); await idle(page);
   await expect(board(page).locator('.card')).toHaveCount(0);
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
   await expect(starter).toHaveCount(0); await expect(intake(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo remove from staging', exact: true })).toBeFocused();
   await intake(page).getByRole('button', { name: 'Random image batch size', exact: true }).click();
@@ -137,7 +137,7 @@ test('folder toolbar removal returns a selected batch to waiting without affecti
   expect((await records(page)).filter(image => image.categoryId)).toEqual(before);
 });
 
-test('similarity accepts fixed slots in the current folder without changing existing positions or camera', async ({ page }) => {
+test('similarity reveals a draft in the current folder and keeps the revealed view on acceptance', async ({ page }) => {
   await seed(page); await selectPair(page); await createBoardStash(page);
   const name = page.getByRole('textbox', { name: 'Folder name', exact: true }); await name.fill('Crowded'); await name.press('Enter'); await idle(page);
   await page.getByRole('button', { name: 'Open folder Crowded', exact: true }).click(); await idle(page);
@@ -145,12 +145,13 @@ test('similarity accepts fixed slots in the current folder without changing exis
   await page.setViewportSize({ width: 780, height: 420 });
   const before = (await records(page)).map(({ id, categoryId, rootOnBoard, boardX, boardY, stashOrder }) => ({ id, categoryId, rootOnBoard, boardX, boardY, stashOrder }));
   await board(page).locator('.card').first().click();
-  const camera = (await page.getByTestId('board-canvas').boundingBox())!;
   await page.getByRole('button', { name: 'Show related image suggestions', exact: true }).click();
   const suggestions = page.getByRole('region', { name: 'Similar image suggestions', exact: true });
   await suggestions.getByRole('combobox', { name: 'Suggestion method', exact: true }).selectOption('color');
   await expect(suggestions).toHaveAttribute('aria-busy', 'false');
   const planned = await board(page).locator('[data-suggestion-preview]').evaluateAll(nodes => nodes.map(node => ({ id: (node as HTMLElement).dataset.suggestionPreview!, boardX: parseInt((node as HTMLElement).style.left), boardY: parseInt((node as HTMLElement).style.top) })));
+  const camera = (await page.getByTestId('board-canvas').boundingBox())!;
+  for (const slot of await board(page).locator('[data-suggestion-preview]').all()) await expect(slot).toBeInViewport({ ratio:.99 });
   await acceptSuggestionPreview(page, 'color'); await idle(page);
   const members = (await records(page)).filter(image => image.categoryId);
   expect(members).toHaveLength(5); expect(planned).toHaveLength(3);

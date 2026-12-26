@@ -17,7 +17,7 @@ it('adds in the current view on a crowded board without changing existing images
   const images: LibraryImage[] = ['existing', 'a', 'b', 'c'].map(id => ({ id, projectId: 'p', path: id + '.jpg', mime: 'image/jpeg', size: 1, addedAt: 1, categoryId: null, rootOnBoard: id === 'existing', placement: 'board' }));
   const before = structuredClone({ cards, groups, images }), onPlace = vi.fn<(moves: BoardMove[]) => void>();
   const { result } = renderHook(() => useImageIntake({ images, scopeId: null, zoom: 1, bottomInset: 64, pane: { current: pane }, board: { current: board }, cards, groups, onPlace }));
-  act(() => { expect(result.current.add(['existing', 'a', 'a', 'b', 'c'])).toBe(3); });
+  act(() => { expect(result.current.add(['existing', 'a', 'a', 'b', 'c'], 'browser')).toBe(3); });
   const moves = onPlace.mock.calls[0][0];
   expect(moves.map(move => move.id)).toEqual(['a', 'b', 'c']);
   for (const move of moves) {

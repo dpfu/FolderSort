@@ -6,7 +6,13 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.3.2** keeps Undo aligned with saved changes and follows the displayed order when reviewing images from the browser. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.4.0 (local candidate)** adds three ways to start sorting and lets you request matches from several examples. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+
+## Start or continue sorting
+
+An empty project offers **Random sample**, **Choose an image** and **Browse all**. You can also skip this screen. Use **Add images** at the bottom of Staging to return to any of these actions. Opening a collection or selecting an example leaves the project unchanged until you add images.
+
+Select one image and press **+**, or select several images on the same board and choose **Find similar**. Color works without a model. Subject requires CLIP. Each candidate is ranked by its closest selected example. The board may pan to reveal the group. If the previews cannot all be inspected together, choose **Review** to see a scrollable list. Uncheck any image to skip it for this batch only. **Add** places the included images. One **Undo** reverses the batch.
 
 ## Move a selection on the board
 

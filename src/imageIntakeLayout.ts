@@ -5,9 +5,9 @@ export const PREVIEW_FRAME_PADDING = 6;
 const SIZE = 172, GAP = 12;
 
 /** Related drafts have stable slots, independent of quantity, occupancy or camera. */
-export function placeAnchoredBatch(ids: string[], origin: { x: number; y: number }): BoardMove[] {
-  return ids.map((id, index) => ({ id, x: Math.round(origin.x + index % 3 * (SIZE + GAP)),
-    y: Math.round(origin.y + Math.floor(index / 3) * (SIZE + GAP)) }));
+export function placeAnchoredBatch(ids: string[], origin: { x: number; y: number }, columns = 3): BoardMove[] {
+  return ids.map((id, index) => ({ id, x: Math.round(origin.x + index % columns * (SIZE + GAP)),
+    y: Math.round(origin.y + Math.floor(index / columns) * (SIZE + GAP)) }));
 }
 
 /** Session-only placement history. Undone/removed batches no longer advance it. */

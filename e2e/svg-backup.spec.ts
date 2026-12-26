@@ -1,4 +1,4 @@
-import { saveProject, backToProject, createBoardStash, openProjectActions } from './menuBar';
+import { startSample, saveProject, backToProject, createBoardStash, openProjectActions } from './menuBar';
 import { test, expect } from './persistentFixtures';
 
 // PNG decoding can hide missing MIME types by sniffing its bytes. SVG cannot.
@@ -8,7 +8,7 @@ test('SVG originals and regenerated previews remain readable after a ZIP backup 
     name: `drawing-${index}.svg`, mimeType: 'image/svg+xml',
     buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${index ? 240 : 360}" height="${index ? 360 : 240}"><rect width="100%" height="100%" fill="${index ? '#b0c795' : '#b49e81'}"/></svg>`),
   })));
-  await page.getByRole('button', { name: 'Add 2 images', exact: true }).click();
+  await startSample(page, 2);
   const board = page.getByRole('region', { name: 'Sorting board area', exact: true });
   await expect(board.locator('.cardPreview__img')).toHaveCount(2);
   await backToProject(page); await openProjectActions(page);

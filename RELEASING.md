@@ -14,7 +14,7 @@ The application version comes from `package.json` and appears in Help on the pro
 2. **Saved files are portable copies.** Keep older imports working where practical. Validate before committing a restore. Unsupported or corrupt files must leave current projects intact. Reopening a file creates fresh local IDs.
 3. **Research outputs can evolve.** Document changed fields and their meaning in the README and changelog. Keep a single assignments CSV. Compare IDs only within the same local project.
 
-Number each format independently. In 0.3.2 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
+Number each format independently. In 0.4.0 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
 
 ## Prepare and verify locally
 
@@ -35,7 +35,7 @@ npx playwright test e2e/path-recovery.spec.ts e2e/transfer-integrity.spec.ts e2e
 Read the live manifest and confirm the full revision against the intended baseline. Replace the example below when Pages changes. Build with the production base path **after** the root-path browser tests.
 
 ```sh
-baseline=631b31d58fe72b76bf4c97daf6e8d18ba4b9079f
+baseline=4aea0c18e0d5dcbd2d1fce189f7debd7ae3ae142
 npm run build -- --base /FolderSort/
 npm run test:upgrade -- "$baseline"
 ```
@@ -44,7 +44,18 @@ The upgrade test downloads the published manifest and checks the revision, file 
 
 The old app imports two synthetic projects and moves a folder tile. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, image and folder positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
 
-For 0.3.2, verify the following with disposable profiles and synthetic originals.
+For 0.4.0, use disposable profiles and synthetic originals. Run the new workflows in all three engines.
+
+```sh
+npx playwright test e2e/sorting-paths.spec.ts e2e/board-starter.spec.ts e2e/board-suggestions.spec.ts
+```
+
+- Try all three starting actions, cancel before adding, then reopen each action on Staging. Verify filters, original positions and the absence of a repeated welcome after Undo and reload.
+- Select several images. Request Color and Subject separately. Check that the selected examples stay on the board, missing references are reported and only eligible candidates appear. The automated Subject checks use controlled inference.
+- Review a large draft on a narrow board. Change a checkbox, return to the board, confirm the subset and undo. At the right edge, check automatic reveal, Escape and a deliberate manual pan. Repeat on a physical touch device.
+- Observe manual and assisted passes with researchers before deciding to publish. Verify the count and destination they predict against the actual result.
+
+Retain the 0.3.2 checks when changing storage or interaction.
 
 - Simulate a read failure after a successful rename and after Undo. Check the persisted name and the history after each operation. Reject concurrent renames to the same path and an import into a deleted folder.
 - Select an image from a filtered browser, choose **View image** and advance. Confirm that the counter and next filename follow the filter. Press Escape inside a move dialog with a button focused.

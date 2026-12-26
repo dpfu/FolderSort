@@ -1,3 +1,4 @@
+import { startSample } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page, Locator } from '@playwright/test';
 
@@ -16,7 +17,7 @@ async function records(page: Page) {
 async function seed(page: Page) {
   await page.goto('/');
   await page.locator('input[accept="image/*"]').setInputFiles(Array.from({ length: 24 }, (_, i) => ({ name: `image-${String(i).padStart(2, '0')}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="240" height="160" fill="${i % 2 ? '#bbaa88' : '#99bbaa'}"/></svg>`) })));
-  await page.getByRole('button', { name: 'Add 3 images', exact: true }).click(); await idle(page);
+  await startSample(page, 3); await idle(page);
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>(resolve => { const r = indexedDB.open('sortboard-image-library-minimal', 2); r.onsuccess = () => resolve(r.result); });
     const tx = db.transaction(['projects', 'categories', 'images'], 'readwrite');

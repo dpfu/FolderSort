@@ -1,10 +1,10 @@
-import { acceptRandomPreview, acceptSuggestionPreview, showImageBrowser, backToProject, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
-import { test, expect } from './fixtures';
+import { startSample, acceptRandomPreview, acceptSuggestionPreview, showImageBrowser, backToProject, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
+import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
 
-const starter = (page: Page) => page.getByRole('region', { name: 'Start with random images', exact: true });
+const starter = (page: Page) => page.getByRole('region', { name: 'Start sorting', exact: true });
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
 const browser = (page: Page) => page.getByRole('region', { name: 'Image browser', exact: true });
 async function idle(page: Page) { await expect(page.locator('.sorting-workspace__save-state')).toHaveText('Saved'); }
@@ -27,7 +27,7 @@ for (const width of [1440, 390]) test(`one-time starter deals a distinct batch a
   expect(Math.abs(cue.x + cue.width/2 - pane.x - pane.width/2)).toBeLessThan(2); expect(Math.abs(cue.y + cue.height/2 - pane.y - pane.height/2)).toBeLessThan(2);
   await expect(starter(page).locator('.board-starter__fan img')).toHaveCount(3);
   await page.screenshot({ path: test.info().outputPath(`foldersort-starter-${width === 390 ? 'mobile' : 'desktop'}.png`) });
-  await starter(page).getByRole('button', { name: 'Add 3 images', exact: true }).click();
+  await startSample(page, 3);
   await expect(starter(page)).toHaveCount(0); await idle(page); await expect(board(page).locator('.card')).toHaveCount(3);
   let images = await records(page); expect(images.filter(image => image.rootOnBoard)).toHaveLength(3); expect(images.every(image => image.categoryId === null)).toBe(true);
   await page.getByRole('button', { name: 'Undo add images', exact: true }).click(); await idle(page);
@@ -50,7 +50,7 @@ test('count picker clamps small collections; skipping allows manual intake witho
 });
 
 test('a batch can become a folder; browser intake never takes assigned images and exports include queued originals', async ({ page }) => {
-  await seed(page); await starter(page).getByRole('spinbutton').fill('4'); await starter(page).getByRole('button', { name: 'Add 4 images', exact: true }).click(); await idle(page);
+  await seed(page); await starter(page).getByRole('spinbutton').fill('4'); await startSample(page, 4); await idle(page);
   await expect(board(page).locator('.card')).toHaveCount(4); await createBoardStash(page);
   const name = page.getByRole('textbox', { name: 'Folder name', exact: true }); await name.fill('First'); await name.press('Enter'); await idle(page);
   await page.getByRole('button', { name: 'Open folder First', exact: true }).click(); await expect(board(page).locator('.card')).toHaveCount(4);
@@ -69,11 +69,11 @@ test('a batch can become a folder; browser intake never takes assigned images an
 test('reduced motion keeps the starter and intake usable without an animated welcome', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await seed(page, 1);
   await expect(starter(page)).toHaveCSS('animation-name', 'none'); await expect(starter(page).getByRole('spinbutton')).toHaveValue('1');
-  await starter(page).getByRole('spinbutton').press('Enter'); await idle(page); await expect(board(page).locator('.card')).toHaveCount(1);
+  await starter(page).getByRole('spinbutton').press('Enter'); await acceptRandomPreview(page); await idle(page); await expect(board(page).locator('.card')).toHaveCount(1);
 });
 
 test('Staging similarity adds queued matches with Undo and preserves assigned stash images', async ({ page }) => {
-  await seed(page, 8); await starter(page).getByRole('spinbutton').fill('1'); await starter(page).getByRole('button', { name: 'Add 1 image', exact: true }).click();
+  await seed(page, 8); await starter(page).getByRole('spinbutton').fill('1'); await startSample(page, 1);
   await expect(board(page).locator('.card')).toHaveCount(1); await idle(page);
   const before = await records(page), reference = before.find(image => image.categoryId === null && image.rootOnBoard !== false);
   const queued = before.find(image => image.rootOnBoard === false);

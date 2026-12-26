@@ -30,7 +30,7 @@ for (const extension of ['zip', 'sortboard']) test(`an image directory named Res
     element.dispatchEvent(event);
   }, { original, extension });
   await expect(page.getByRole('main', { name: 'Sorting workspace', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Start with random images', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Start sorting', exact: true })).toBeVisible();
   const paths = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>(resolve => { const request = indexedDB.open('sortboard-image-library-minimal', 2); request.onsuccess = () => resolve(request.result); });
     const images = await new Promise<any[]>(resolve => { const request = db.transaction('images').objectStore('images').getAll(); request.onsuccess = () => resolve(request.result); });

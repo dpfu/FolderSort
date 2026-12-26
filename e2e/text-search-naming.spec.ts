@@ -1,4 +1,4 @@
-import { saveProject, backToProject, navigateOverview, openBoardActions, openBrowserFilters, openWorkspaceExport } from './menuBar';
+import { startSample, saveProject, backToProject, navigateOverview, openBoardActions, openBrowserFilters, openWorkspaceExport } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { mockClipInference } from './clipFixtures';
 import JSZip from 'jszip';
@@ -21,8 +21,8 @@ async function records(page: Page) {
 async function seed(page: Page) {
   await mockClipInference(page); await page.goto('/');
   await page.locator('input[accept="image/*"]').setInputFiles(Array.from({ length: 16 }, (_, index) => ({ name: `${index < 5 ? 'other' : 'hands'}-${index}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="${index < 5 ? '#bba475' : '#88bfa1'}"/></svg>`) })));
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
-  await starter.getByRole('spinbutton').fill('1'); await starter.getByRole('button', { name: 'Add 1 image', exact: true }).click();
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
+  await starter.getByRole('spinbutton').fill('1'); await startSample(page, 1);
   await idle(page); await expect(board(page).locator('.card[data-arriving]')).toHaveCount(0); await board(page).locator('.card').click();
 }
 test('suggestions omit text search while filename filters remain available', async ({ page }) => {

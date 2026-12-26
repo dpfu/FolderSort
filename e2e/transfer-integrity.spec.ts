@@ -1,3 +1,4 @@
+import { startSample } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import JSZip from 'jszip';
@@ -47,7 +48,7 @@ test('first current view and whole board PNG exports work without network access
   await page.locator('input[accept="image/*"]').setInputFiles({
     name: 'field.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg('Field')),
   });
-  await button(page, 'Add 1 image').click();
+  await startSample(page, 1);
   await expect(page.locator('.sorting-workspace__save-state')).toHaveText('Saved');
   // Playwright WebKit's offline emulation also fails local Blob.text() and blob URLs.
   // Block every HTTP request in that engine while keeping local originals readable.

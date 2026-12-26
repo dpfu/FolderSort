@@ -566,7 +566,7 @@ async function runImport(branch) {
     ).toBeVisible();
     await measure('import300Jpeg', async () => {
       await page.locator('input[accept="image/*"]').setInputFiles(importFiles);
-      await expect(page.getByRole('button', { name: 'Add 3 images', exact: true })).toBeVisible({
+      await expect(page.getByRole('button', { name: 'Random sample', exact: true })).toBeVisible({
         timeout: 60000,
       });
       await idle(page);

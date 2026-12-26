@@ -1,7 +1,7 @@
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import { mockClipInference } from './clipFixtures';
-import { backToProject, createBoardStash } from './menuBar';
+import { startSample, backToProject, createBoardStash } from './menuBar';
 
 const pane = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
 const cells = (page: Page) => page.locator('[data-suggestion-preview]');
@@ -19,8 +19,8 @@ async function seed(page: Page, total = 30) {
   await page.locator('input[accept="image/*"]').setInputFiles(Array.from({ length: total }, (_, i) => ({
     name: `image-${i}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${i % 2 ? 180 : 300}" height="220"><rect width="100%" height="100%" fill="${i % 2 ? '#93b5a4' : '#bbaa89'}"/></svg>`),
   })));
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
-  await starter.getByRole('spinbutton').fill('1'); await starter.getByRole('button', { name: 'Add 1 image', exact: true }).click();
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
+  await starter.getByRole('spinbutton').fill('1'); await startSample(page, 1);
   await idle(page); await expect(pane(page).locator('.card[data-arriving]')).toHaveCount(0);
 }
 async function open(page: Page, method: string) {

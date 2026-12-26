@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 / Unreleased
+
+- Start from a random sample, pick an example or browse the whole collection. Use **Add images** on Staging to switch later. The first random batch now opens a preview before adding.
+- Ask for similar images using one or several selected examples on the same board. Each candidate is compared with its closest selected example.
+- Pan to reveal related previews when the batch fits and use fewer columns on narrow boards. Cancelling restores the previous view unless the researcher took over navigation.
+- Review crowded previews in a scrollable list. Both views share the same choices. An exclusion applies only to the current batch.
+- Keep existing browser projects, storage versions, saved file formats and exports unchanged.
+
 ## 0.3.2 / 26 December 2026
 
 - Keep Undo in sync with completed folder edits and image deletions if the view fails to reload. A failed write still leaves the last Undo available. If a change was saved but the view could not refresh, reload before continuing.

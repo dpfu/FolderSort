@@ -5,6 +5,7 @@ import { onWorkspaceCapture } from './projectWorkspaceEvents';
 import { PointerSession } from './pointerSession';
 import { browserContext, browserSession, BrowserRangeSelection, BrowserScroll, persistedBrowserView } from './browserSession';
 import { createPortal } from 'react-dom';
+import type { CollectionView } from './ImageChoices';
 import StagingIntake from './StagingIntake';
 import { ArrowDownUp, ChevronLeft, ChevronRight, Expand, FolderInput, LocateFixed, Minimize2, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Search, Shuffle, SlidersHorizontal, X } from 'lucide-react';
 import { DraggableCard, type DraggableCardProps } from './DraggableCard';
@@ -34,10 +35,10 @@ type Props = {
   onSelectAll: (ids: string[]) => void;
   onDeselect: () => void;
   onImageContext: (event: ContextTrigger, id: string, source: 'browser', displayedIds: string[]) => boolean;
-  onAdd: (ids: string[], origin?: DOMRect) => void;
+  onAdd: (ids: string[]) => void;
   onShow: (ids: string[]) => void;
   starterActive?: boolean;
-  randomBatch?: { previewing?: boolean; count: number; onCount: (count: number) => void; onAdd: (ids: string[], origin: DOMRect) => void };
+  randomBatch?: { onBrowse: (view: CollectionView) => void; previewing?: boolean; count: number; onCount: (count: number) => void; onAdd: (ids: string[]) => void };
   intakeHost?: HTMLElement | null;
   onFilterChange: () => void;
   displayedIds: React.Ref<string[]>;
@@ -229,7 +230,7 @@ export default function ImageBrowser(props: Props) {
   };
   // Intake moves only missing members, while the comparison selection includes
   // images already here. Keep that full selection for the next Stash action.
-  const add = (event: React.MouseEvent<HTMLButtonElement>) => { if (!addable.length) return; props.onAdd(selected.map(image => image.id), event.currentTarget.getBoundingClientRect()); setExpanded(false); };
+  const add = () => { if (!addable.length) return; props.onAdd(selected.map(image => image.id)); setExpanded(false); };
   const contextMenu = (event: ContextTrigger) => {
     if (!(event.target instanceof Element)) return;
     const card = event.target.closest<HTMLElement>('[data-testid^="browser-card-"]');
@@ -299,6 +300,6 @@ export default function ImageBrowser(props: Props) {
     {view.collapsed && <button type="button" className="image-browser__reopen" aria-label="Show image browser" onClick={() => setView(current => ({ ...current, collapsed: false }))}><ChevronLeft size={17} /><span>{props.images.length.toLocaleString()}</span></button>}
   </section>{props.intakeHost && props.randomBatch && !props.randomBatch.previewing && !expanded && !props.starterActive && createPortal(<StagingIntake
     count={props.randomBatch.count} available={waiting.length} totalWaiting={props.images.filter(image => image.categoryId === null && image.rootOnBoard === false).length}
-    busy={props.busy || deferredQuery !== view.query} onCount={props.randomBatch.onCount} onAdd={origin => props.randomBatch!.onAdd(waiting, origin)}
+    busy={props.busy || deferredQuery !== view.query} onBrowse={props.randomBatch.onBrowse} onCount={props.randomBatch.onCount} onAdd={() => props.randomBatch!.onAdd(waiting)}
     onReset={() => changeFilters({ filter: 'unsorted', stash: 'all', inFolder: false, query: '' })} />, props.intakeHost)}</>;
 }

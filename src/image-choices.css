@@ -1,0 +1,20 @@
+.image-choices { box-sizing:border-box; width:min(820px,96vw); max-height:92dvh; padding:20px; border:1px solid var(--line); border-radius:18px; background:var(--raised); color:var(--text); font:14px/1.45 system-ui }
+.image-choices[open] { display:flex; flex-direction:column; gap:12px }
+.image-choices::backdrop { background:#04110cb8 }
+.image-choices h2,.image-choices p { margin:0 }
+.image-choices p { color:var(--text-muted) }
+.image-choices button,.image-choices input { min-height:42px; min-width:0; border:1px solid var(--line); border-radius:9px; background:var(--panel); color:inherit; padding:7px 10px; font:inherit }
+.image-choices button { cursor:pointer; overflow-wrap:anywhere }
+.image-choices button:disabled { cursor:default; opacity:.72 }
+.image-choices button:hover:not(:disabled),.image-choices :focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+.image-choices__grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr)); gap:12px; min-height:100px; overflow:auto; overscroll-behavior:contain; padding:5px }
+.image-choices__grid button { display:flex; position:relative; flex-direction:column; justify-content:center; gap:6px; min-height:164px; padding:6px; font-size:12px }
+.image-choices__grid img { width:100%; height:124px; object-fit:contain; background:#0b1c16; border-radius:5px }
+.image-choices__grid span { flex:none; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.image-choices__grid button[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
+.image-choices__grid svg,.image-choices__grid b { position:absolute; right:8px; top:8px; border-radius:18px; padding:4px; background:var(--accent); color:var(--accent-ink) }
+.image-choices__grid b { background:var(--panel); color:var(--text) }
+.image-choices__search,.image-choices__actions { display:flex; gap:8px; align-items:center; justify-content:end }
+.image-choices__search input { flex:1 }
+.image-choices__actions button:last-child { background:var(--accent); color:var(--accent-ink); font-weight:600 }
+@media(max-width:600px),(max-height:500px){.image-choices{padding:12px}.image-choices[open]{gap:7px}.image-choices h2{font-size:18px}.image-choices__search input{font-size:16px}.image-choices__grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}

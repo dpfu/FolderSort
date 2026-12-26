@@ -24,7 +24,7 @@ type Options = {
   raiseIncoming: (ids: string[]) => void;
   onPlaceOnBoard: (moves: BoardMove[]) => BoardEdit;
 };
-/** Single-image suggestion previews. Folder-wide discovery belongs to browser ordering. */
+/** Only explicitly selected board images contribute to a preview. */
 export function useWorkspaceMatching(options: Options) {
   const {
     busy,
@@ -48,13 +48,14 @@ export function useWorkspaceMatching(options: Options) {
   } = options.content;
   const drawSize = 3;
   const findSimilarImages = async (
-    referenceId: string,
+    examples: string[],
     method: SimilarityMethod = similarityMethod,
     count = drawSize,
   ): Promise<SimilarMatch[]> => {
     if (method === 'color') await ensureAnalysis('color');
     const current = imagesRef.current;
-    const references = similarityReferences(current, scopeId, referenceId);
+    const references = similarityReferences(current, scopeId, new Set(examples));
+    if (!references.length || references.length !== examples.length) throw new Error('The selected examples changed. Select them again.');
     const candidates = similarityCandidates(
       current,
       scopeId,
@@ -65,7 +66,7 @@ export function useWorkspaceMatching(options: Options) {
     if (method === 'clip') {
       if (!clipEnabled) throw new Error('Subject similarity is off in project settings.');
       const referenceIds = await ensureClipReferences(references.map((image) => image.id));
-      if (!referenceIds.length) throw new Error('No readable reference image on the board.');
+      if (referenceIds.length !== references.length) throw new Error('Could not read every selected example. Check the selection and try again.');
       // Prepare a bounded starter pool on first use. Matching a single indexed
       // candidate is arbitrary; a small cohort makes the first add meaningful
       // without waiting for a large corpus to finish indexing.
@@ -87,8 +88,9 @@ export function useWorkspaceMatching(options: Options) {
       }
       return matches;
     }
-    if (!colors(references).length) throw new Error('No readable reference image on the board.');
-    return analysisClient().similarColors(colors(candidates), colors(references), count);
+    const samples = colors(references);
+    if (samples.length !== references.length) throw new Error('Could not read every selected example. Check the selection and try again.');
+    return analysisClient().similarColors(colors(candidates), samples, count);
   };
   const acceptSimilarPreview = async (
     matches: SimilarMatch[],

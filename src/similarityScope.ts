@@ -1,10 +1,10 @@
 import type { LibraryImage } from './libraryStore';
 
 /** Leave a candidate on Staging, where references and matches share the same folder. */
-export function similarityReferences(images: LibraryImage[], scope: string | null, referenceId?: string) {
-  const members = images.filter(image => image.categoryId === scope && (scope !== null || image.rootOnBoard !== false) && (!referenceId || image.id === referenceId));
+export function similarityReferences(images: LibraryImage[], scope: string | null, referenceIds?: ReadonlySet<string>) {
+  const members = images.filter(image => image.categoryId === scope && (scope !== null || image.rootOnBoard !== false) && (!referenceIds || referenceIds.has(image.id)));
   const queued = images.some(image => image.categoryId === null && image.rootOnBoard === false);
-  return scope === null && !referenceId ? members.slice(0, Math.min(5, Math.max(0, members.length - Number(!queued)))) : members;
+  return scope === null && !referenceIds ? members.slice(0, Math.min(5, Math.max(0, members.length - Number(!queued)))) : members;
 }
 
 /** Staging searches its own images. Stashes move unsorted matches unless explicitly expanded. */

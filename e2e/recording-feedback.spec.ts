@@ -1,6 +1,6 @@
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
-import { showImageBrowser } from './menuBar';
+import { showImageBrowser, commitDraft } from './menuBar';
 import { writeFile } from 'node:fs/promises';
 
 const board = (page: Page) => page.getByTestId('board-root');
@@ -132,7 +132,7 @@ for (const [zoom, empty] of [[.55, false], [1.6, false], [.55, true], [1.6, true
   await controls.getByRole('combobox', { name: 'Number of preview images', exact: true }).selectOption('5');
   const previews = board(page).locator('[data-suggestion-preview]'); await expect(previews).toHaveCount(5);
   const planned = await previews.evaluateAll(elements => elements.map(el => { const node = el as HTMLElement, box = node.getBoundingClientRect(); return { id: node.dataset.suggestionPreview!, x: box.x, y: box.y }; }));
-  await controls.getByRole('button', { name: 'Add 5', exact: true }).click();
+  await commitDraft(page, controls);
   await expect(board(page).locator('.card[data-arriving]')).toHaveCount(0);
   for (const item of planned) {
     const box = (await page.getByTestId('card-' + item.id).boundingBox())!;

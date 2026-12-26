@@ -29,3 +29,9 @@
 .staging-preview :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .staging-preview__accept:focus-visible{outline-color:var(--accent-ink);outline-offset:-4px}
 @media(max-width:700px),(pointer:coarse){.staging-preview button,.staging-preview select{min-height:var(--intake-touch-height)}.staging-preview .staging-preview__icon{min-width:40px}.staging-preview select{font-size:16px}}
+.staging-intake__split>.staging-intake__menu>summary { width:auto; padding:0 12px; border:0; border-radius:999px 0 0 999px; gap:5px; font:600 14px system-ui; white-space:nowrap }
+.staging-intake__split .staging-intake__add { padding:0 10px; border-radius:0; border-left:1px solid #12332030 }
+.staging-intake__menu .action-menu__panel { left:0; right:auto; display:grid; gap:3px; padding:6px; max-height:calc(100dvh - 180px); overflow:auto }
+.staging-intake__menu .action-menu__panel button { text-align:left; color:var(--text); background:transparent; border:0; font:14px system-ui; padding:10px; cursor:pointer }
+.staging-intake__menu .action-menu__panel button:hover { background:#ffffff12 }
+.staging-intake__menu .action-menu__panel button:disabled { opacity:.55 }

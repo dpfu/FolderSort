@@ -26,16 +26,22 @@ This version limits mixed selections to layout on one board. Moving a mixed sele
 
 ## 0.4.0 / Different ways to start and continue sorting
 
-**Next, validate with researchers.** Observe a manual, inductive pass and a suggestion-led pass over the same small collection. Use existing random batches, related-image previews and folder ordering as the starting point.
+**Direction.** Folder Sort is a spatial workspace. Researchers decide which examples matter, where images belong and when to ask for computational help. The full manual workflow must work with model assistance off.
 
-- Can someone begin with a random sample, build categories and finish without enabling a model?
-- Can someone begin with examples, review a guided batch, reject individual suggestions and switch back to manual work without losing context?
+- Offer three actions on first entering an empty Staging board with waiting images. **Random sample** previews a chosen number of waiting images. **Choose an image** lets someone deliberately pick a starting example. **Browse all** opens the collection for inspection without placing anything. Allow dismissal. Resume existing projects directly where the researcher left off.
+- Keep the same actions available from **Add images** on Staging throughout the project. Preserve board positions and browser filters. Show the eligible count for sampling and distinguish images already placed from those still waiting. Browsing alone never changes assignments.
+- Let a researcher select one or several images on a board and explicitly request **Find similar**. Keep the examples identifiable. Test how researchers expect several examples to influence results before settling on a ranking method.
+- Keep previews spatial. When needed, pan the board once by the smallest distance that reveals the suggestions and their controls while retaining the reference where possible. Leave zoom and tile coordinates alone. If the group cannot fit, try a narrower layout or a scrollable review of the same draft. Respect manual navigation and reduced motion. Cancel restores the prior view unless the researcher took over navigation.
+- Unchecking skips an image for this batch only. Never infer a lasting preference. Show the included count and destination, require explicit acceptance and support one Undo. Cancellation leaves records and Undo history intact.
 
-Use observed friction to choose changes to batch controls and previews. Require an explicit action to accept suggestions. Verify that dismissing a preview leaves the board and assignments unchanged.
+Validate both manual and assisted passes on the same collection. Include edge positions, small screens, keyboard and touch, cancel, Undo and reopening a browser-local project after an upgrade. Check that researchers can predict what will move and can resume manual work at any time.
 
-## 0.5.0 / Record how categories evolve
+## Toward 1.0 / Research questions
 
-**Explore.** Test whether folder descriptions, short research memos or named snapshots answer the question “What changed between these two passes?” Prototype the smallest useful comparison. Decide with researchers which provenance to retain and how to keep sensitive notes out of shared exports by default.
+These are topics for trials. Their sequence and release numbers remain open.
+
+- **How did the categories evolve?** Try folder descriptions, short memos and named snapshots. Check whether researchers can reconstruct a split, merge or reassignment across sessions. Keep private notes out of shared exports by default.
+- **Would proposed groups help?** Explore optional clusters, preliminary sorting and suggested names alongside a manual arrangement. Study whether early suggestions steer interpretation. Researchers must be able to inspect, revise and discard a proposal without disturbing their own work.
 
 ## 1.0 / Validated research use
 

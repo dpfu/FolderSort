@@ -1,4 +1,4 @@
-import { showImageBrowser } from './menuBar';
+import { startSample, showImageBrowser } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
@@ -12,8 +12,8 @@ test('unavailable previews are marked separately from skipped files and original
   const files = page.locator('input[accept="image/*"]');
   await files.setInputFiles([valid, broken, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
   await expect(page.getByRole('status').filter({ hasText: '2 images added' })).toContainText('1 unsupported file');
-  await expect(page.getByRole('region', { name: 'Start with random images' }).getByText('1 preview unavailable')).toBeVisible();
-  await button('Add 2 images').click();
+  await expect(page.getByRole('region', { name: 'Start sorting' }).getByText('1 preview unavailable')).toBeVisible();
+  await startSample(page, 2);
   await expect(page.getByRole('region', { name: 'Sorting board area' }).getByText('No preview')).toBeVisible();
   await showImageBrowser(page);
   const browser = page.getByRole('region', { name: 'Image browser', exact: true });
@@ -70,7 +70,7 @@ test('the starter warning and skip control stay clear of the mobile folder sideb
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/');
   await page.locator('input[accept="image/*"]').setInputFiles([valid, broken]);
-  const starter = page.getByRole('region', { name: 'Start with random images' });
+  const starter = page.getByRole('region', { name: 'Start sorting' });
   await expect(starter.getByText('1 preview unavailable')).toBeVisible();
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 568 });

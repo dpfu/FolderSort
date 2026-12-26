@@ -1,4 +1,4 @@
-import { acceptRandomPreview, createBoardStash, addAllUnsortedToBoard, zoomBoard } from './menuBar';
+import { commitDraft, startSample, acceptRandomPreview, createBoardStash, addAllUnsortedToBoard, zoomBoard } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import { mockClipInference } from './clipFixtures';
@@ -21,8 +21,8 @@ async function seed(page: Page, delay = 80, total = 12, failClip = false) {
     name: 'photo-' + index + '.svg', mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="' + (index % 2 ? 240 : 360) + '" height="' + (index % 2 ? 360 : 240) + '"><rect width="100%" height="100%" fill="' + ['#b79578', '#9db7bf', '#b2bd88'][index % 3] + '"/><circle cx="120" cy="120" r="64" fill="#456557"/></svg>'),
   })));
-  const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
-  await starter.getByRole('spinbutton').fill('1'); await starter.getByRole('button', { name: 'Add 1 image', exact: true }).click();
+  const starter = page.getByRole('region', { name: 'Start sorting', exact: true });
+  await starter.getByRole('spinbutton').fill('1'); await startSample(page, 1);
   await idle(page); await expect(board(page).locator('.card[data-arriving]')).toHaveCount(0);
   await board(page).locator('.card').click();
 }
@@ -72,7 +72,7 @@ for (const width of [1440, 390]) test('suggestions commit at their previewed coo
         (window as any).relatedFrameFaded = true;
     }).observe(root, { childList: true, subtree: true });
   });
-  await controls(page).getByRole('button', { name: 'Add 2', exact: true }).click();
+  await commitDraft(page, controls(page));
   await expectCommittedInPlace(page, planned, null); expect((await records(page)).filter(image => image.rootOnBoard !== false)).toHaveLength(3);
   expect(await page.evaluate(() => (window as any).relatedFrameFaded)).toBe(true);
   await page.getByRole('button', { name: 'Undo add images', exact: true }).click(); await idle(page); expect(await records(page)).toEqual(before);
@@ -146,9 +146,14 @@ test('a large suggestion group keeps fixed slots on a narrow board and saves all
   await expect(previews(page)).toHaveCount(12); await expect(controls(page)).toHaveAttribute('aria-busy', 'false');
   await expect(controls(page)).toBeInViewport({ ratio: 1 });
   const planned = await draft(page); expect(await records(page)).toEqual(before);
-  expect(planned[3].x).toBe(planned[0].x); expect(planned[3].y).toBe(planned[0].y + 184);
-  expect(planned[2].x).toBe(planned[0].x + 368);
-  await controls(page).getByRole('button', { name: 'Add 12', exact: true }).click();
+  for (const [index, slot] of planned.entries()) {
+    expect(slot.x).toBe(planned[0].x);
+    expect(slot.y).toBe(planned[0].y + index * 184);
+  }
+  await controls(page).getByRole('button', { name: 'Review 12', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review images' });
+  await expect(review.locator('[aria-pressed=true]')).toHaveCount(12);
+  await review.getByRole('button', { name: 'Add 12 to Staging' }).click();
   await expectCommittedInPlace(page, planned, null); expect((await records(page)).filter(image => image.rootOnBoard !== false)).toHaveLength(13);
   await page.getByRole('button', { name: 'Undo add images', exact: true }).click(); await idle(page); expect(await records(page)).toEqual(before);
 });
@@ -186,20 +191,23 @@ test('quantity, batch dragging, cancellation and consecutive additions keep a pr
   const moved = await draft(page);
   for (let i = 0; i < moved.length; i++) { expect(moved[i].x).toBe(first[i].x + 54); expect(moved[i].y).toBe(first[i].y - 30); }
   expect(await records(page)).toEqual(before);
-  await controls(page).getByRole('button', { name: 'Add 3', exact: true }).click(); await expectCommittedInPlace(page, moved, null);
+  await expect(controls(page).getByRole('button', { name: 'Review 3', exact: true })).toBeVisible();
+  expect(await page.getByTestId('board-canvas').boundingBox()).toEqual(camera);
+  await commitDraft(page, controls(page)); await expectCommittedInPlace(page, moved, null);
   const afterFirst = await records(page); expect(afterFirst.filter(image => before.some(old => old.id === image.id && old.rootOnBoard !== false))).toEqual(before.filter(image => image.rootOnBoard !== false));
   await trigger(page).click(); await expect(previews(page)).toHaveCount(3);
   const second = await draft(page);
+  const revealed = await page.getByTestId('board-canvas').boundingBox();
   expect(second[0].x).toBe(moved[0].x); expect(second[0].y).toBe(moved[0].y + 196);
   await page.keyboard.press('Escape'); await trigger(page).click(); await expect(previews(page)).toHaveCount(3);
   expect(await draft(page)).toEqual(second);
-  await controls(page).getByRole('button', { name: 'Add 3', exact: true }).click(); await expectCommittedInPlace(page, second, null);
+  await commitDraft(page, controls(page)); await expectCommittedInPlace(page, second, null);
   await page.getByRole('button', { name: 'Undo add images', exact: true }).click(); await idle(page);
   expect(await records(page)).toEqual(afterFirst);
   await board(page).locator('.card.isSelected').click(); await trigger(page).click(); await expect(previews(page)).toHaveCount(3);
   expect((await draft(page)).map(({ x, y }) => ({ x, y }))).toEqual(second.map(({ x, y }) => ({ x, y })));
   const afterCamera = (await page.getByTestId('board-canvas').boundingBox())!;
-  expect(afterCamera.x).toBeCloseTo(camera!.x, 1); expect(afterCamera.y).toBeCloseTo(camera!.y, 1);
+  expect(afterCamera.x).toBeCloseTo(revealed!.x, 1); expect(afterCamera.y).toBeCloseTo(revealed!.y, 1);
 });
 
 test('the preview drag handle respects zoom, supports keyboard movement and can cancel without edits', async ({ page }) => {
