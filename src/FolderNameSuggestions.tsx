@@ -55,11 +55,11 @@ export default function FolderNameSuggestions({ folder, images, categories, enab
               event.preventDefault(); choose((selected + (event.key === 'ArrowDown' ? 1 : names.length - 1) + names.length) % names.length);
             }
           }} />
-        <button type="submit" className="folder-naming__save" disabled={busy || saving || !name.trim()}><Check size={16} />Save</button>
+        <button type="submit" className="folder-naming__save" disabled={busy || saving || !name.trim() || !!draft.labelProblem}><Check size={16} />Save</button>
       </form>
       {!!names.length && <div className="folder-naming__choices" role="group" aria-label="Suggested folder names">{names.map((label, index) => <button key={label} type="button" aria-pressed={selected === index} disabled={busy || saving} onClick={() => choose(index)}>{label}</button>)}</div>}
       {(loading || !enabled || !referenceKey) && <p role="status">{loading ? <><LoaderCircle size={13} className="is-spinning" />Finding name suggestions…</> : !enabled ? 'Enable CLIP in project settings for name suggestions.' : 'Add images for name suggestions, or type your own.'}</p>}
-      {error && <p role="alert" id={id + '-error'}>{error}<button type="button" disabled={busy || saving} onClick={draft.retry}>Retry</button></p>}
+      {error && <p role="alert" id={id + '-error'}>{error}{!draft.labelProblem && <button type="button" disabled={busy || saving} onClick={draft.retry}>Retry</button>}</p>}
     </div>, document.body)}
   </>;
 }

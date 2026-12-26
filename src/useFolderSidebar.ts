@@ -2,13 +2,14 @@ import * as React from 'react';
 import { folderAncestors } from './folderTree';
 import { parentPath } from './stashGeometry';
 import type { LibraryCategory } from './libraryStore';
+import { onWorkspaceCapture } from './projectWorkspaceEvents';
 
 export type FolderSidebarView = { open: boolean; width: number; expanded: string[] };
 export const MIN_FOLDER_SIDEBAR_WIDTH = 210, MAX_FOLDER_SIDEBAR_WIDTH = 340;
 const key = (projectId: string) => `folder-sort-folder-sidebar:${projectId}`;
-export function readFolderSidebar(projectId: string): FolderSidebarView {
+export function readFolderSidebar(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)): FolderSidebarView {
   try {
-    const saved = JSON.parse(localStorage.getItem(key(projectId)) || 'null');
+    const saved = JSON.parse(read(key(projectId)) || 'null');
     return { open: saved?.open === true,
       width: Number.isFinite(saved?.width) ? Math.max(MIN_FOLDER_SIDEBAR_WIDTH, Math.min(MAX_FOLDER_SIDEBAR_WIDTH, saved.width)) : 260,
       expanded: Array.isArray(saved?.expanded) ? [...new Set<string>(saved.expanded.filter((id: unknown): id is string => typeof id === 'string'))] : [] };
@@ -45,8 +46,9 @@ export function useFolderSidebar(projectId: string, categories: LibraryCategory[
   }, [projectId, view]);
   React.useEffect(() => {
     const save = () => { try { localStorage.setItem(key(projectId), JSON.stringify(latest.current)); } catch { /* Preferences are optional. */ } };
+    const stopCapture = onWorkspaceCapture(projectId, 'sidebar', () => latest.current);
     window.addEventListener('pagehide', save);
-    return () => { window.removeEventListener('pagehide', save); save(); };
+    return () => { stopCapture(); window.removeEventListener('pagehide', save); save(); };
   }, [projectId]);
   return [view, setView] as const;
 }

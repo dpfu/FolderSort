@@ -1,8 +1,10 @@
+import { recoverDuplicatePaths } from './imagePaths';
 import { compareNames } from './sortNames';
 import JSZip from 'jszip';
 import { nanoid } from 'nanoid';
 import { database, commitTransaction } from './libraryDatabase';
 import { parseBackup, type BackupV2 } from './projectManifest';
+import { captureProjectWorkspace, remapProjectWorkspace, restoreProjectWorkspace } from './projectWorkspace';
 import { listImages, listCategories, getImageBlob, cleanRelativePath, projectClipEnabled, normalizeFolderImage, type LibraryProject, type LibraryImage, type LibraryCategory } from './imageStore';
 
 function backupPath(image: Pick<LibraryImage, 'id' | 'path'>): string {
@@ -21,7 +23,8 @@ async function backupSnapshot(projectId: string): Promise<{ backup: BackupV2; im
     name: project.name,
     settings: { clipEnabled: projectClipEnabled(project) },
     categories: categories.map(({ projectId: _projectId, ...category }) => category),
-    images: images.map(({ projectId: _projectId, ...image }) => ({ ...image, file: backupPath(image) })),
+    images: images.map(({ projectId: _projectId, previewChecked: _previewChecked, ...image }) => ({ ...image, file: backupPath(image) })),
+    workspace: captureProjectWorkspace(projectId, new Set(categories.map(folder => folder.id)), new Set(images.map(image => image.id))),
   };
   return { backup, images };
 }
@@ -64,56 +67,73 @@ export async function exportProjectDirectory(projectId: string, folder: FileSyst
   await writeToDirectory(folder, 'project.json', new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
 }
 
-type SortedFile = { image: LibraryImage; category: string; exportedPath: string };
+type SortedFolder = { id: string; name: string; parentId: string; path: string };
+type SortedFile = {
+  image: LibraryImage;
+  folder?: SortedFolder;
+  status: 'waiting' | 'staged' | 'assigned';
+  exportedPath: string;
+};
 type SortedSnapshot = { files: SortedFile[]; folders: string[] };
 
 function safeSegment(segment: string): string {
   return segment.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/g, '').trim() || 'Untitled';
 }
 
+// Compare destination names independently of locale. Preserve the actual spelling
+// for the archive, the CSV and parent lookup in the source hierarchy.
+const outputKey = (path: string) => path.normalize('NFC').toLowerCase().normalize('NFC');
+
 function sortedFiles(images: LibraryImage[], categories: LibraryCategory[]): SortedSnapshot {
-  const categoryById = new Map(categories.map((category) => [category.id, category.name]));
-  const usedFolders = new Set<string>(['_unsorted', '_staging', 'assignments.csv']);
-  const outputFolder = new Map<string, string>();
-  const folderByCategoryName = new Map<string, string>();
+  const usedPaths = new Set<string>(['_unsorted', '_staging', 'assignments.csv']);
+  const folderById = new Map<string, SortedFolder>();
+  const folderByCategoryName = new Map<string, SortedFolder>();
   for (const category of [...categories].sort((a, b) =>
     a.name.split('/').length - b.name.split('/').length || compareNames(a.name, b.name))) {
     const parts = category.name.split('/');
     const parentName = parts.slice(0, -1).join('/').toLocaleLowerCase();
-    const parentFolder = folderByCategoryName.get(parentName);
+    const parent = folderByCategoryName.get(parentName);
+    const parentFolder = parent?.path;
     const base = safeSegment(parts.at(-1)!);
     let candidate = parentFolder ? `${parentFolder}/${base}` : base;
     let suffix = 2;
-    while (usedFolders.has(candidate.toLocaleLowerCase())) {
+    while (usedPaths.has(outputKey(candidate))) {
       const last = `${base} (${suffix++})`;
       candidate = parentFolder ? `${parentFolder}/${last}` : last;
     }
-    usedFolders.add(candidate.toLocaleLowerCase());
-    outputFolder.set(category.id, candidate);
-    folderByCategoryName.set(category.name.toLocaleLowerCase(), candidate);
+    usedPaths.add(outputKey(candidate));
+    const folder = { id: category.id, name: category.name, parentId: parent?.id ?? '', path: candidate };
+    folderById.set(folder.id, folder);
+    folderByCategoryName.set(folder.name.toLocaleLowerCase(), folder);
   }
-  const usedFiles = new Set<string>();
-  const files = images.map((image) => {
-    const category = image.categoryId ? categoryById.get(image.categoryId) || '' : '';
-    const folder = image.categoryId ? outputFolder.get(image.categoryId) || '_Unsorted' : image.rootOnBoard === false ? '_Unsorted' : '_Staging';
+  const files = images.map((image): SortedFile => {
+    const folder = image.categoryId ? folderById.get(image.categoryId) : undefined;
+    if (image.categoryId && !folder) throw new Error(`Missing folder for ${image.path}. Reload the project and try again.`);
+    // Older local records without rootOnBoard are on Staging.
+    const status = folder ? 'assigned' : image.rootOnBoard === false ? 'waiting' : 'staged';
+    const destination = folder?.path ?? (status === 'waiting' ? '_Unsorted' : '_Staging');
     const originalName = safeSegment(image.path.split('/').at(-1) || 'image');
     const dot = originalName.lastIndexOf('.');
     const stem = dot > 0 ? originalName.slice(0, dot) : originalName;
     const extension = dot > 0 ? originalName.slice(dot) : '';
     let filename = originalName;
     let suffix = 2;
-    while (usedFiles.has(`${folder}/${filename}`.toLocaleLowerCase()) || usedFolders.has(`${folder}/${filename}`.toLocaleLowerCase())) filename = `${stem} (${suffix++})${extension}`;
-    const exportedPath = `${folder}/${filename}`;
-    usedFiles.add(exportedPath.toLocaleLowerCase());
-    return { image, category, exportedPath };
+    while (usedPaths.has(outputKey(`${destination}/${filename}`))) filename = `${stem} (${suffix++})${extension}`;
+    const exportedPath = `${destination}/${filename}`;
+    usedPaths.add(outputKey(exportedPath));
+    return { image, folder, status, exportedPath };
   });
-  return { files, folders: ['_Unsorted', '_Staging', ...outputFolder.values()] };
+  return { files, folders: ['_Unsorted', '_Staging', ...Array.from(folderById.values(), folder => folder.path)] };
 }
 
 function assignmentsCsv(files: SortedFile[]): string {
   const cell = (value: string) => `"${value.replaceAll('"', '""')}"`;
-  return ['original_path,category,exported_path', ...files.map(({ image, category, exportedPath }) =>
-    [image.path, category, exportedPath].map(cell).join(','))].join('\r\n') + '\r\n';
+  const header = 'original_path,category,exported_path,image_id,status,folder_id,parent_folder_id';
+  const rows = files.map(({ image, folder, exportedPath, status }) => [
+    image.originalPath ?? image.path, folder?.name ?? '', exportedPath,
+    image.id, status, folder?.id ?? '', folder?.parentId ?? '',
+  ].map(cell).join(','));
+  return [header, ...rows, ''].join('\r\n');
 }
 
 async function sortedSnapshot(projectId: string): Promise<SortedSnapshot> {
@@ -159,8 +179,10 @@ export async function importProjectFiles(
   const project: LibraryProject = { id: nanoid(), name: backup.name, createdAt: now, updatedAt: now, settings: backup.settings, stashSequence: backup.images.reduce((max, image) => Math.max(max, image.stashOrder || 0), 0) };
   const written: string[] = [];
   const writtenCategories: string[] = [];
+  let rollbackWorkspace: (() => void) | undefined;
   try {
     const categoryIds = new Map<string, string>();
+    const imageIds = new Map<string, string>();
     for (const category of backup.categories) {
       const id = nanoid();
       await db.put('categories', { ...category, id, projectId: project.id }, id);
@@ -168,15 +190,20 @@ export async function importProjectFiles(
       writtenCategories.push(id);
     }
     // Validate all referenced assets before exposing the new project in the list.
-    for (const image of backup.images) {
+    // Distinct IDs have independent, validated asset locations. Read the
+    // old file reference even when its working name needs a suffix.
+    for (const image of recoverDuplicatePaths(backup.images)) {
       const blob = await readAsset(image.file);
       if (!blob || blob.size !== image.size) throw new Error(`Missing or changed original: ${image.path}`);
       const id = nanoid();
+      imageIds.set(image.id, id);
       const tx = db.transaction(['assets', 'images'], 'readwrite');
       await commitTransaction(tx, async () => {
         // ZIP entries have no MIME type; preserve the declared image type for SVG decoding.
         await tx.objectStore('assets').put(blob.type === image.mime ? blob : blob.slice(0, blob.size, image.mime), id);
-        await tx.objectStore('images').put(normalizeFolderImage({ id, projectId: project.id, path: image.path, mime: image.mime, size: image.size, addedAt: image.addedAt,
+        await tx.objectStore('images').put(normalizeFolderImage({ id, projectId: project.id, path: image.path,
+          ...(image.originalPath !== undefined ? { originalPath: image.originalPath } : {}),
+          mime: image.mime, size: image.size, addedAt: image.addedAt,
           categoryId: image.categoryId ? categoryIds.get(image.categoryId)! : null,
           placement: image.placement, boardX: image.boardX, boardY: image.boardY, rootOnBoard: image.rootOnBoard, ...(image.stashOrder !== undefined ? { stashOrder: image.stashOrder } : {}),
           ...(image.boardScope !== undefined ? { boardScope: image.boardScope ? categoryIds.get(image.boardScope)! : null } : {}),
@@ -184,6 +211,7 @@ export async function importProjectFiles(
       });
       written.push(id);
     }
+    if (backup.workspace) rollbackWorkspace = restoreProjectWorkspace(project.id, remapProjectWorkspace(backup.workspace, categoryIds, imageIds));
     const tx = db.transaction(['projects', 'meta'], 'readwrite');
     await commitTransaction(tx, async () => {
       await tx.objectStore('projects').put(project, project.id);
@@ -191,6 +219,7 @@ export async function importProjectFiles(
     });
     return project;
   } catch (error) {
+    rollbackWorkspace?.();
     const tx = db.transaction(['assets', 'images', 'categories'], 'readwrite');
     for (const id of written) {
       await tx.objectStore('assets').delete(id);
@@ -203,9 +232,12 @@ export async function importProjectFiles(
 }
 
 export async function importProjectZip(file: File): Promise<LibraryProject> {
-  const zip = await JSZip.loadAsync(file);
+  let zip: JSZip;
+  // Validate the archive before reading the manifest or writing any project data.
+  try { zip = await JSZip.loadAsync(file, { checkCRC32: true }); }
+  catch { throw new Error('Could not open this project file. It may be damaged or incomplete. Try the original file or another backup.'); }
   const manifest = zip.file('project.json');
-  if (!manifest) throw new Error('Missing project.json');
+  if (!manifest) throw new Error(zip.file('assignments.csv') ? 'This ZIP is an image export. Extract it and use Add folder, or open a saved project file.' : 'Choose a saved project (.sortboard) or a project backup ZIP.');
   return importProjectFiles(
     () => manifest.async('string'),
     async (path) => {

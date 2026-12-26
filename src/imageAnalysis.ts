@@ -7,6 +7,8 @@ export const CLOSE_MATCH_DISTANCE = 16;
 export type VisualAnalysis = { version: number; width: number; height: number; hash: string; color?: number[] };
 export type ColoredImage = { id: string; color: number[] };
 export type ImageMetadata = {
+  /** Derived locally for this browser. Omitted from portable projects. */
+  previewChecked?: true;
   visual?: VisualAnalysis;
   clip?: import('./contentSimilarity').ContentAnalysis;
   // An undecodable immutable original should not force a model reload every
@@ -16,7 +18,7 @@ export type ImageMetadata = {
 };
 export type HashedImage = { id: string; hash: string };
 export type SimilarMatch = { id: string; referenceId: string; distance: number };
-export type PileOrder = 'random' | 'similarity' | 'semantic' | 'modified' | 'bytes' | 'resolution' | 'aspect' | 'name';
+export type PileOrder = 'random' | 'similarity' | 'semantic' | 'folder' | 'modified' | 'bytes' | 'resolution' | 'aspect' | 'name';
 const comparePaths = new Intl.Collator(undefined, { numeric: true }).compare;
 
 export function isVisualAnalysis(value: unknown): value is VisualAnalysis {
@@ -165,7 +167,7 @@ export function findSimilar(candidates: HashedImage[], references: HashedImage[]
 }
 
 export function orderByMetadata<T extends { id: string; path: string; size: number }>(
-  images: T[], order: Exclude<PileOrder, 'random' | 'similarity'>, metadata: Map<string, ImageMetadata>, reverse = false,
+  images: T[], order: Exclude<PileOrder, 'random' | 'similarity' | 'semantic' | 'folder'>, metadata: Map<string, ImageMetadata>, reverse = false,
 ): T[] {
   const value = (image: T): number | undefined => {
     const meta = metadata.get(image.id);

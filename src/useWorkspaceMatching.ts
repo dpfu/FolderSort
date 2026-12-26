@@ -1,5 +1,4 @@
 import type * as React from 'react';
-import type { AsyncTask } from './asyncTask';
 import type { BoardEdit } from './boardEdit';
 import type { SimilarMatch } from './imageAnalysis';
 import type { SimilarityMethod } from './SimilarImageAdd';
@@ -7,72 +6,39 @@ import type { LibraryImage, LibraryCategory } from './libraryStore';
 import type { ContentIndex } from './useContentAnalysis';
 import type { ImageAnalysis } from './useImageAnalysis';
 import type { BoardMove } from './useImageIntake';
-import type { StashTile } from './stashBoard';
 import { imageOnScopeBoard } from './stashBoard';
 import { similarityCandidates, similarityReferences } from './similarityScope';
-import { placeSimilarImages } from './similarityLayout';
-import { fitBoardView } from './stashView';
-type Point = { x: number; y: number };
-type Setter<T> = React.Dispatch<React.SetStateAction<T>>;
 type Options = {
-  matchingTask: AsyncTask;
   busy: boolean;
   saving: boolean;
   scopeId: string | null;
-  scopeRef: React.MutableRefObject<string | null>;
   imagesRef: React.MutableRefObject<LibraryImage[]>;
   clipEnabled: boolean;
   similarityMethod: SimilarityMethod;
-  includeOtherStashes: boolean;
   analysis: Pick<ImageAnalysis, 'ensure' | 'client' | 'colors'>;
   content: Pick<ContentIndex, 'progress' | 'ensureReferences' | 'similar'>;
-  boardRef: React.RefObject<HTMLDivElement>;
-  boardPaneRef: React.RefObject<HTMLDivElement>;
-  zoom: number;
-  worldHeight: number;
-  categoryLayout: { groups: StashTile[] };
   currentStash?: LibraryCategory;
   framedFolders: Set<string>;
-  intake: { settle: (moves: BoardMove[]) => void; animate: (ids: string[]) => void };
+  intake: { settle: (moves: BoardMove[]) => void };
   setAnalysisNotice: (notice: string) => void;
-  setSelectedIds: Setter<Set<string>>;
-  setSelectedId: Setter<string | null>;
-  setZoom: Setter<number>;
-  setCameraCenter: Setter<Point | undefined>;
   raiseIncoming: (ids: string[]) => void;
   onPlaceOnBoard: (moves: BoardMove[]) => BoardEdit;
-  addMarkedToBoard: (ids: string[]) => void;
-  revealImages: (ids: string[]) => void;
 };
-/** Own matching requests; placement strategies and research algorithms stay unchanged. */
+/** Single-image suggestion previews. Folder-wide discovery belongs to browser ordering. */
 export function useWorkspaceMatching(options: Options) {
   const {
-    matchingTask,
     busy,
     saving,
     scopeId,
-    scopeRef,
     imagesRef,
     clipEnabled,
     similarityMethod,
-    includeOtherStashes,
-    boardRef,
-    boardPaneRef,
-    zoom,
-    worldHeight,
-    categoryLayout,
     currentStash,
     framedFolders,
     intake,
     setAnalysisNotice,
-    setSelectedIds,
-    setSelectedId,
-    setZoom,
-    setCameraCenter,
     raiseIncoming,
     onPlaceOnBoard,
-    addMarkedToBoard,
-    revealImages,
   } = options;
   const { ensure: ensureAnalysis, client: analysisClient, colors } = options.analysis;
   const {
@@ -80,26 +46,21 @@ export function useWorkspaceMatching(options: Options) {
     ensureReferences: ensureClipReferences,
     similar: similarContent,
   } = options.content;
-  const drawSize = 3,
-    CARD_WIDTH = 172,
-    WORLD_WIDTH = 2200;
+  const drawSize = 3;
   const findSimilarImages = async (
-    referenceId?: string,
+    referenceId: string,
     method: SimilarityMethod = similarityMethod,
     count = drawSize,
-    onlyNew = false,
-    includeFolders = includeOtherStashes,
   ): Promise<SimilarMatch[]> => {
     if (method === 'color') await ensureAnalysis('color');
-    if (!matchingTask.active) return [];
     const current = imagesRef.current;
     const references = similarityReferences(current, scopeId, referenceId);
     const candidates = similarityCandidates(
       current,
       scopeId,
       new Set(references.map((image) => image.id)),
-      includeFolders,
-    ).filter((image) => !onlyNew || !imageOnScopeBoard(image, scopeId));
+      false,
+    ).filter((image) => !imageOnScopeBoard(image, scopeId));
     if (!candidates.length) return [];
     if (method === 'clip') {
       if (!clipEnabled) throw new Error('Subject similarity is off in project settings.');
@@ -134,7 +95,6 @@ export function useWorkspaceMatching(options: Options) {
     moves: BoardMove[],
   ): Promise<BoardEdit> => {
     if (
-      matchingTask.running ||
       busy ||
       saving ||
       !matches.length ||
@@ -170,129 +130,5 @@ export function useWorkspaceMatching(options: Options) {
     );
     return edit;
   };
-  const addSimilar = async (
-    referenceId?: string,
-    method: SimilarityMethod = similarityMethod,
-    preview?: SimilarMatch[],
-  ) => {
-    if (matchingTask.running || busy) return;
-    const request = matchingTask.begin();
-    if (!request) return;
-    setAnalysisNotice('');
-    try {
-      const matches = preview ?? (await findSimilarImages(referenceId, method));
-      if (!matchingTask.active || !matchingTask.owns(request) || scopeRef.current !== scopeId)
-        return;
-      // Recheck placement after the async search: dragging can continue during it.
-      const byId = new Map(imagesRef.current.map((image) => [image.id, image]));
-      const referenceIds = new Set(matches.map((match) => match.referenceId));
-      const allowed = new Set(
-        similarityCandidates(imagesRef.current, scopeId, referenceIds, includeOtherStashes).map(
-          (image) => image.id,
-        ),
-      );
-      const eligible = matches.filter((match) => {
-        const image = byId.get(match.id),
-          reference = byId.get(match.referenceId);
-        return image && allowed.has(image.id) && reference && imageOnScopeBoard(reference, scopeId);
-      });
-      if (!eligible.length) {
-        setAnalysisNotice(
-          method === 'clip'
-            ? 'No matches available in this search. Check Subject similarity in Project settings.'
-            : 'No similar images in this search.',
-        );
-        return;
-      }
-      if (scopeId === null) {
-        const ids = [
-          ...new Set([
-            ...eligible.map((match) => match.referenceId),
-            ...eligible.map((match) => match.id),
-          ]),
-        ];
-        const pending = eligible
-          .filter((match) => byId.get(match.id)?.rootOnBoard === false)
-          .map((match) => match.id);
-        if (pending.length) {
-          addMarkedToBoard(pending);
-          setSelectedIds(new Set(ids));
-          setSelectedId(pending[0]);
-          revealImages(ids);
-          return;
-        }
-        setSelectedIds(new Set(ids));
-        setSelectedId(eligible[0].id);
-        revealImages(ids);
-        setAnalysisNotice(
-          `${eligible.length} similar ${eligible.length === 1 ? 'image' : 'images'} found in Staging.`,
-        );
-        return;
-      }
-      const pane = boardPaneRef.current?.getBoundingClientRect();
-      const canvas = boardRef.current
-        ?.querySelector<HTMLElement>('[data-testid="board-canvas"]')
-        ?.getBoundingClientRect();
-      const viewport =
-        pane && canvas
-          ? {
-              left: Math.max(0, (pane.left - canvas.left) / zoom),
-              right: (pane.right - canvas.left) / zoom,
-              top: Math.max(0, (pane.top - canvas.top) / zoom),
-              bottom: (pane.bottom - canvas.top) / zoom,
-            }
-          : { left: 0, right: WORLD_WIDTH, top: 0, bottom: worldHeight };
-      const positions = new Map(
-        imagesRef.current
-          .filter((image) => imageOnScopeBoard(image, scopeId))
-          .map((image, index) => [
-            image.id,
-            {
-              x: image.boardX ?? 110 + (index % 8) * 205,
-              y: image.boardY ?? 130 + Math.floor(index / 8) * 215,
-            },
-          ]),
-      );
-      const moves = placeSimilarImages(eligible, positions, categoryLayout.groups, viewport);
-      if (
-        pane &&
-        moves.some(
-          (move) =>
-            move.x < viewport.left ||
-            move.y < viewport.top ||
-            move.x + CARD_WIDTH > viewport.right ||
-            move.y + CARD_WIDTH > viewport.bottom,
-        )
-      ) {
-        const references = [...new Set(eligible.map((match) => match.referenceId))].map(
-          (id) => positions.get(id)!,
-        );
-        const view = fitBoardView(
-          [...references, ...moves].map((point) => ({
-            ...point,
-            width: CARD_WIDTH,
-            height: CARD_WIDTH,
-          })),
-          pane.width,
-          pane.height,
-        );
-        setZoom(view.zoom);
-        setCameraCenter({ x: view.x, y: view.y });
-      }
-      intake.animate(moves.map((move) => move.id));
-      onPlaceOnBoard(moves);
-      setAnalysisNotice(
-        `Moved ${moves.length} similar ${moves.length === 1 ? 'image' : 'images'} into ${currentStash?.name.split('/').at(-1) || 'Staging'}.`,
-      );
-    } catch (cause) {
-      if (matchingTask.owns(request))
-        setAnalysisNotice(
-          cause instanceof Error ? cause.message : 'Could not find similar images.',
-        );
-    } finally {
-      matchingTask.complete(request);
-    }
-  };
-
-  return { findSimilarImages, acceptSimilarPreview, addSimilar };
+  return { findSimilarImages, acceptSimilarPreview };
 }

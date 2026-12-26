@@ -1,0 +1,7 @@
+.preview-issues { padding:10px 12px; margin:0 0 16px; border:1px solid #e6cc98; border-radius:8px; background:#fff8e9; color:#754709; font:13px/1.5 system-ui,sans-serif; }
+.preview-issues summary { cursor:pointer; font-weight:600; }
+.preview-issues p { margin:6px 0; }
+.preview-issues ul { max-height:10em; overflow:auto; margin:0; padding-left:20px; overflow-wrap:anywhere; white-space:pre-wrap; }
+.image-browser .preview-issues { background:#352f20; color:#ffdda0; border-color:#76633c; margin-bottom:8px; font-size:12px; }
+.sorting-workspace .cardPreview__missing { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; height:100%; background:#352f20; color:#ffdda0; font:500 11px/1.2 system-ui,sans-serif; text-align:center; pointer-events:none; }
+.board-starter .preview-issues__count { margin:12px 0 0; color:#ffdda0; font:12px/1.4 system-ui,sans-serif; text-align:center; }

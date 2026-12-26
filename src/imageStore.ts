@@ -1,6 +1,7 @@
 import { stashTileGeometry } from './stashGeometry';
 import type { BoardPoint } from './categoryBoard';
 import { database, commitTransaction } from './libraryDatabase';
+import { recoverDuplicatePaths, recoverPath } from './imagePaths';
 import { nanoid } from 'nanoid';
 import { compareNames } from './sortNames';
 import type { ImageMetadata } from './imageAnalysis';
@@ -19,12 +20,15 @@ export type LibraryProject = {
   updatedAt: number;
   settings?: ProjectSettingsData;
   stashSequence?: number;
+  /** Invalidate an import's path snapshot when another writer changes the set. */
+  imagePathRevision?: number;
 };
 
 export type LibraryImage = ImageMetadata & {
   id: string;
   projectId: string;
   path: string;
+  originalPath?: string;
   mime: string;
   size: number;
   addedAt: number;
@@ -180,8 +184,26 @@ export async function setProjectClipEnabled(id: string, clipEnabled: boolean): P
 
 export async function listImages(projectId: string): Promise<LibraryImage[]> {
   await migrateFolderBoards(projectId);
-  return (await (await database).getAllFromIndex('images', 'byProject', projectId))
-    .map((image) => ({ ...image, categoryId: image.categoryId || null }))
+  const db = await database;
+  let images = await db.getAllFromIndex('images', 'byProject', projectId);
+  // Older builds could save duplicates locally. Re-read inside the write transaction
+  // so a concurrent move or deletion cannot be overwritten by the repair.
+  if (new Set(images.map(image => image.path)).size !== images.length) {
+    const tx = db.transaction(['images', 'projects'], 'readwrite');
+    images = await commitTransaction(tx, async () => {
+      const store = tx.objectStore('images');
+      const current = await store.index('byProject').getAll(projectId);
+      const repaired = recoverDuplicatePaths(current);
+      if (repaired !== current) {
+        const project = await tx.objectStore('projects').get(projectId);
+        if (!project) throw new Error('Project not found');
+        await Promise.all(repaired.map((row, i) => row === current[i] ? undefined : store.put(row, row.id)));
+        await tx.objectStore('projects').put({ ...project, imagePathRevision: (project.imagePathRevision ?? 0) + 1 }, projectId);
+      }
+      return repaired;
+    });
+  }
+  return images.map((image) => ({ ...image, categoryId: image.categoryId || null }))
     .sort((a, b) => compareNames(a.path, b.path));
 }
 
@@ -236,12 +258,22 @@ export function cleanCategoryName(value: string): string {
   return name;
 }
 
-export async function createCategory(projectId: string, name: string): Promise<LibraryCategory> {
-  const cleanName = cleanCategoryName(name);
+/** Stored paths include exact source labels. UI input is trimmed at the leaf only. */
+export function storedCategoryName(value: string): string {
+  if (cleanCategoryName(value) !== value.trim()) throw new Error('Invalid folder name');
+  return value;
+}
+
+export async function createCategory(projectId: string, name: string, mode: 'create' | 'source' = 'create'): Promise<LibraryCategory> {
+  const cleanName = mode === 'source' ? storedCategoryName(name) : cleanCategoryName(name);
   const db = await database;
   if (!(await db.get('projects', projectId))) throw new Error('Project not found');
-  const existing = await listCategories(projectId);
-  if (existing.some((category) => category.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) {
+  const tx = db.transaction('categories', 'readwrite');
+  const existing = await tx.store.index('byProject').getAll(projectId);
+  const match = existing.find(category => category.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase());
+  if (match) {
+    await tx.done;
+    if (mode === 'source') return match;
     throw new Error('A folder with this name already exists.');
   }
   const additions: LibraryCategory[] = [];
@@ -258,14 +290,14 @@ export async function createCategory(projectId: string, name: string): Promise<L
       path = candidate;
     }
   }
-  const tx = db.transaction('categories', 'readwrite');
-  for (const category of additions) await tx.store.put(category, category.id);
-  await tx.done;
-  return additions.at(-1)!;
+  return commitTransaction(tx, async () => {
+    for (const category of additions) await tx.store.put(category, category.id);
+    return additions.at(-1)!;
+  });
 }
 
 export async function renameCategory(id: string, name: string, naming?: Pick<LibraryCategory, 'unnamed' | 'namingPrompted'>): Promise<LibraryCategory> {
-  const cleanName = cleanCategoryName(name);
+  const cleanName = storedCategoryName(name);
   const db = await database;
   const category = await db.get('categories', id);
   if (!category) throw new Error('Folder not found.');
@@ -597,6 +629,7 @@ export async function saveImageMetadata(projectId: string, patches: Array<ImageM
     const image = await tx.store.get(patch.id);
     if (!image || image.projectId !== projectId) continue;
     await tx.store.put({ ...image,
+      ...(patch.previewChecked ? { previewChecked: true as const } : {}),
       ...(patch.visual ? { visual: patch.visual } : {}),
       ...(patch.clip ? { clip: patch.clip, clipSkipped: undefined } : {}),
       ...(patch.clipSkipped ? { clipSkipped: patch.clipSkipped } : {}),
@@ -628,7 +661,8 @@ export async function addImages(
   const db = await database;
   const project = await db.get('projects', projectId);
   if (!project) throw new Error('Project not found');
-  const known = new Set((await listImages(projectId)).map((image) => image.path));
+  let revision = project.imagePathRevision ?? 0;
+  let known = new Set((await listImages(projectId)).map((image) => image.path));
   let added = 0;
   let skipped = 0;
   const ids: string[] = [];
@@ -649,11 +683,24 @@ export async function addImages(
     try {
       const current = await tx.objectStore('projects').get(projectId);
       if (!current) throw new Error('Project not found');
+      // IndexedDB serializes writers across tabs. Reuse the batch's path set
+      // unless another transaction has changed it since our last commit.
+      if ((current.imagePathRevision ?? 0) !== revision) {
+        const rows = await tx.objectStore('images').index('byProject').getAll(projectId);
+        known = new Set(rows.map(row => row.path));
+        revision = current.imagePathRevision ?? 0;
+        if (known.has(path)) {
+          await tx.done;
+          skipped++;
+          onProgress?.(added + skipped, incoming.length);
+          continue;
+        }
+      }
       const stashSequence = (current.stashSequence || 0) + Number(!!image.categoryId);
       if (image.categoryId) image.stashOrder = stashSequence;
       await tx.objectStore('assets').put(item.file, id);
       await tx.objectStore('images').put(image, id);
-      await tx.objectStore('projects').put({ ...current, stashSequence, updatedAt: now }, projectId);
+      await tx.objectStore('projects').put({ ...current, stashSequence, imagePathRevision: ++revision, updatedAt: now }, projectId);
       await tx.done;
     } catch (cause) {
       try { tx.abort(); } catch { /* Already aborted. */ }
@@ -698,7 +745,7 @@ export async function removeImageWithUndo(id: string): Promise<RemovedImage | un
   await tx.objectStore('assets').delete(id);
   await tx.objectStore('assets').delete(thumbnailKey(id));
   const project = await tx.objectStore('projects').get(image.projectId);
-  if (project) await tx.objectStore('projects').put({ ...project, updatedAt: Date.now() }, project.id);
+  if (project) await tx.objectStore('projects').put({ ...project, imagePathRevision: (project.imagePathRevision ?? 0) + 1, updatedAt: Date.now() }, project.id);
   await tx.done;
   return { image, original: savedOriginal, thumbnail: savedThumbnail };
 }
@@ -707,7 +754,7 @@ export async function restoreRemovedImage(snapshot: RemovedImage): Promise<void>
   const db = await database;
   const tx = db.transaction(['images', 'assets', 'projects', 'categories'], 'readwrite');
   try {
-    const image = normalizeFolderImage(snapshot.image);
+    let image = normalizeFolderImage(snapshot.image);
     const [project, present, category] = await Promise.all([
       tx.objectStore('projects').get(image.projectId), tx.objectStore('images').get(image.id),
       image.categoryId ? tx.objectStore('categories').get(image.categoryId) : undefined,
@@ -715,10 +762,13 @@ export async function restoreRemovedImage(snapshot: RemovedImage): Promise<void>
     if (!project) throw new Error('Project not found');
     if (present) throw new Error('This image is already in the project');
     if (image.categoryId && (!category || category.projectId !== image.projectId)) throw new Error('Folder not found in this project');
+    const rows = await tx.objectStore('images').index('byProject').getAll(image.projectId);
+    const reserved = new Set(rows.map(row => row.path));
+    if (reserved.has(image.path)) image = recoverPath(image, reserved);
     await tx.objectStore('images').put(image, image.id);
     if (snapshot.original) await tx.objectStore('assets').put(snapshot.original, image.id);
     if (snapshot.thumbnail) await tx.objectStore('assets').put(snapshot.thumbnail, thumbnailKey(image.id));
-    await tx.objectStore('projects').put({ ...project, updatedAt: Date.now() }, project.id);
+    await tx.objectStore('projects').put({ ...project, imagePathRevision: (project.imagePathRevision ?? 0) + 1, updatedAt: Date.now() }, project.id);
     await tx.done;
   } catch (cause) {
     try { tx.abort(); } catch { /* It may already have aborted. */ }

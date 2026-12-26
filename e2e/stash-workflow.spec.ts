@@ -197,7 +197,8 @@ test('touch can take the top image directly out of a stash on a phone', async ({
   }, true);
  });
  try {
-  await fixture(page); await page.getByRole('button', { name: 'Select multiple images' }).click(); await card(page, 0).tap({ position: { x: 12, y: 12 } }); await card(page, 1).tap({ position: { x: 12, y: 12 } }); await createBoardStash(page); await nameStash(page, 'Touch pop');
+  // Tap the photographs, not the transparent padding of their square drag frames.
+  await fixture(page); await page.getByRole('button', { name: 'Select multiple images' }).click(); await card(page, 0).tap(); await card(page, 1).tap(); await createBoardStash(page); await nameStash(page, 'Touch pop');
   const original = (await records(page)).images.find(image => image.path === 'image-1.png');
   const source = top(page, 'Touch pop', 1); await expect(source.locator('img')).toBeVisible();
   // Native touch coordinates do not scroll an obscured source into view.
@@ -292,13 +293,13 @@ test('creates two stashes, drops into one, navigates hierarchy, moves to Staging
  expect((await records(page)).images.find(i=>i.path==='image-0.png')).toMatchObject({boardX:before.boardX,boardY:before.boardY,boardScope:before.boardScope});
  await page.screenshot({path:'/tmp/foldersort-stash-open.png'});
  await page.reload();await page.getByRole('button',{name:'Open sorting workspace'}).click();await expect(page.getByRole('navigation',{name:'Folder navigation'})).toContainText('Second');await expect(card(page,0)).toBeVisible();
- const download=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Export sorted ZIP'}).click();const zip=await JSZip.loadAsync(await fs.readFile(await (await download).path()));expect(Object.keys(zip.files).some(name=>name.endsWith('Second/image-0.png'))).toBe(true);
+ const download=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Export images (ZIP)'}).click();const zip=await JSZip.loadAsync(await fs.readFile(await (await download).path()));expect(Object.keys(zip.files).some(name=>name.endsWith('Second/image-0.png'))).toBe(true);
  const pngDownload=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Current view (PNG)'}).click();expect((await pngDownload).suggestedFilename()).toMatch(/\.png$/);
 });
 
 test('mobile selection creates and moves stashes without dragging, with reachable undo and back navigation',async({page})=>{
  await page.setViewportSize({width:390,height:844});await fixture(page);
- await page.getByRole('button',{name:'Select multiple images'}).click();await card(page,0).click({position:{x:12,y:12}});await card(page,1).click({position:{x:12,y:12}});
+ await page.getByRole('button',{name:'Select multiple images'}).click();await card(page,0).click();await card(page,1).click();
  await createBoardStash(page);await nameStash(page,'Mobile');
  await expect(page.getByRole('button',{name:'Undo create folder'})).toBeInViewport({ratio:1});await page.getByRole('button',{name:'Open folder Mobile',exact:true}).click();
  await expect(page.getByRole('button',{name:'Back to Staging'})).toBeInViewport();await card(page,0).click();await page.getByRole('button',{name:'Move to folder…'}).click();

@@ -1,3 +1,4 @@
+import { getImageBlob, getImageThumbnail } from './imageStore';
 import { BOARD_IMAGE_SIZE, type CategoryBoardGroup, type CategoryBoardMode } from './categoryBoard';
 import { categoryColor } from './categoryTree';
 import type { CameraView } from './camera';
@@ -81,7 +82,6 @@ async function decodeBoardImage(blob: Blob, signal: AbortSignal): Promise<Decode
 }
 
 async function loadImage(id: string, signal: AbortSignal): Promise<DecodedBoardImage | undefined> {
-  const { getImageBlob, getImageThumbnail } = await import('./libraryStore');
   const thumbnail = await getImageThumbnail(id);
   signal.throwIfAborted();
   if (thumbnail) {

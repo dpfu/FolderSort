@@ -188,7 +188,7 @@ test('fresh import can be sorted entirely in the reviewer and exported as origin
   await destination(page, 'staging').click(); await expect(viewer(page).locator('.image-review__title small')).toHaveText('Staging');
   await expect(viewer(page).locator('.image-review__title strong')).toHaveText('gamma.svg');
   await viewer(page).getByRole('button', { name: 'Close image', exact: true }).click(); await openWorkspaceExport(page);
-  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   expect(await zip.file('Keep/alpha.svg')!.async('nodebuffer')).toEqual(source);
   expect(await zip.file('Keep/beta.svg')!.async('nodebuffer')).toEqual(source);

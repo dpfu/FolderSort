@@ -97,6 +97,7 @@ export function useProjectTransfers({
 
   const importZip = async (file?: File) => {
     if (!file) return;
+    discovery.cancel();
     await run('Importing project…', async () => {
       const project = await importProjectZip(file);
       selectProject(project.id);
@@ -110,6 +111,7 @@ export function useProjectTransfers({
 
   const importFolder = async (files: File[]) => {
     if (!files.length) return;
+    discovery.cancel();
     await run('Importing project folder…', async () => {
       const project = await importProjectDirectory(files);
       selectProject(project.id);
@@ -146,10 +148,10 @@ export function useProjectTransfers({
     });
 
   const exportBackup = (format: 'zip' | 'folder') =>
-    run('Preparing backup…', async () => {
+    run('Preparing project…', async () => {
       if (!active) return;
       if (format === 'zip')
-        download(await exportProjectZip(active.id), `${safeFilename(active.name)}.zip`);
+        download((await exportProjectZip(active.id)).slice(0, undefined, 'application/x-sortboard'), `${safeFilename(active.name)}.sortboard`);
       else {
         const picker = (
           window as unknown as {
@@ -165,13 +167,21 @@ export function useProjectTransfers({
           await parent.getDirectoryHandle(folderName, { create: true }),
         );
       }
-      setMessage('Project backup saved.');
+      setMessage(format === 'zip' ? 'Project file is ready to download.' : 'Project folder saved.');
     });
 
   const drop = async (transfer: DataTransfer) => {
     const ticket = discovery.begin('replace');
     if (!ticket) return;
     try {
+      const files = [...transfer.files || []];
+      // Directory drops also have a File entry. A suffix alone cannot identify
+      // a saved project: an image folder may itself be called Research.zip.
+      if (files.length === 1 && /\.(sortboard|zip)$/i.test(files[0].name) &&
+          ![...transfer.items || []].some(item => item.kind === 'file' && item.webkitGetAsEntry?.()?.isDirectory)) {
+        if (discovery.complete(ticket)) await importZip(files[0]);
+        return;
+      }
       const items = await droppedFiles(transfer);
       if (discovery.complete(ticket)) beginImport(items);
     } catch (cause) {
@@ -179,6 +189,7 @@ export function useProjectTransfers({
     }
   };
   return {
+    cancelDiscovery: () => discovery.cancel(),
     pendingImport,
     setPendingImport,
     ingest,

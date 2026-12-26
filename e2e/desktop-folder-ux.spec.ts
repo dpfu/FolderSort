@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
-import { addAllUnsortedToBoard, backToProject, browserSelectAll, createBoardStash, fitBoard, openBoardTools, openBrowserFilters, openWorkspaceExport } from './menuBar';
+import { addAllUnsortedToBoard, backToProject, browserSelectAll, createBoardStash, fitBoard, openBrowserFilters, openWorkspaceExport } from './menuBar';
 
 const browser = (page: Page) => page.getByRole('region', { name: 'Image browser', exact: true });
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
@@ -48,41 +48,6 @@ async function camera(page: Page) {
     return { x: (root.left + root.width / 2 - canvas.left) / scale, y: (root.top + root.height / 2 - canvas.top) / scale, scale };
   });
 }
-
-test('Staging board-wide matching leaves candidates in a small collection', async ({ page }) => {
-  await seed(page, 3); const before = await records(page); await openBoardTools(page);
-  await expect(page.locator('.workspace-similarity-reference').getByRole('img')).toHaveCount(2);
-  await page.getByRole('combobox', { name: 'Similarity method', exact: true }).selectOption('color');
-  await page.getByRole('button', { name: /^(Move matches here|Add matches|Find similar)$/, exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '1 similar image found in Staging' }).first()).toBeVisible();
-  expect(await records(page)).toEqual(before);
-  await expect(page.getByRole('button', { name: 'Undo add images', exact: true })).toBeEnabled();
-});
-
-test('Staging finds and reveals similar unsorted images without undoing existing stash assignments', async ({ page }) => {
-  await seed(page); await create(page, 'Plants', [0, 1]); await create(page, 'Travel', [2]);
-  await select(page, [3]); await browser(page).getByRole('button', { name: 'Locate on board', exact: true }).click();
-  const before = await records(page); await openBoardTools(page);
-  const referencePaths = new Set(await page.locator('.workspace-similarity-reference img').evaluateAll(nodes => nodes.map(node => node.getAttribute('alt'))));
-  await page.getByRole('combobox', { name: 'Similarity method' }).selectOption('color');
-  await page.getByRole('button', { name: 'Find similar', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '3 similar images found in Staging' }).first()).toBeVisible();
-  expect(await records(page)).toEqual(before);
-  await expect(browser(page).getByRole('button', { name: 'Sorted 3', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Undo create folder', exact: true })).toBeEnabled();
-  // Three matches can share a reference. Rasterized text may pick different
-  // equally close references on different systems; check the actual relation.
-  const summary = page.locator('.workspace-selection__count');
-  await expect(summary).toHaveText(/^[4-6] selected$/);
-  const selectedCount = Number((await summary.innerText()).split(' ')[0]);
-  const selectedCards = board(page).locator('.card.isSelected'); await expect(selectedCards).toHaveCount(selectedCount);
-  const selectedIds = await selectedCards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-testid')!.slice(5)));
-  const selectedImages = before.filter(image => selectedIds.includes(image.id));
-  expect(selectedImages).toHaveLength(selectedCount); expect(new Set(selectedIds).size).toBe(selectedCount);
-  expect(selectedImages.every(image => image.categoryId === null)).toBe(true);
-  expect(selectedImages.filter(image => !referencePaths.has(image.path))).toHaveLength(3);
-  expect(selectedImages.some(image => referencePaths.has(image.path))).toBe(true);
-});
 
 test('compact folder suggestions use unsorted images and never take images from another folder', async ({ page }) => {
   await seed(page, 8); await create(page, 'Plants', [0]); await create(page, 'Travel', [1]); await enter(page, 'Plants');
@@ -135,7 +100,7 @@ test('export names the entire project and current board explicitly and preserves
   await expect(page.getByRole('heading', { name: 'Entire project · images + CSV', exact: true })).toBeVisible();
   await expect(page.locator('.workspace-export')).toContainText('18 images · 15 unsorted');
   await expect(page.getByRole('heading', { name: 'Current board · Plants', exact: true })).toBeVisible();
-  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+  const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   expect(Object.keys(zip.files).filter(path => path.endsWith('.svg'))).toHaveLength(18);
   expect(await zip.file(`Plants/${file(0)}`)!.async('string')).toBe(svg(0));

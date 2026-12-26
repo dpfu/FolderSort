@@ -2,6 +2,7 @@ import * as React from 'react';
 import { readStashView, type StashCamera } from './stashView';
 import type { LibraryCategory } from './libraryStore';
 import type { CameraView } from './camera';
+import { onWorkspaceCapture } from './projectWorkspaceEvents';
 
 /** Stash scope and its saved camera are independent of browser filters/selection. */
 export function useBoardNavigation(projectId: string, categories: LibraryCategory[], initialWidth: number, initialStashId?: string) {
@@ -35,8 +36,9 @@ export function useBoardNavigation(projectId: string, categories: LibraryCategor
   }, [persistCamera]);
   React.useEffect(() => {
     const flush = () => { window.clearTimeout(timer.current); persistCamera(); };
+    const stopCapture = onWorkspaceCapture(projectId, 'view', () => ({ active: scopeRef.current, cameras: cameras.current }));
     window.addEventListener('pagehide', flush);
-    return () => { window.removeEventListener('pagehide', flush); flush(); };
+    return () => { stopCapture(); window.removeEventListener('pagehide', flush); flush(); };
   }, [persistCamera]);
   return { scopeId, setScopeId, scopeRef, cameras, zoom, setZoom, zoomRef, cameraCenter, setCameraCenter, boardViewportWidth, boardWindow, updateBoardWindow, persistCamera };
 }

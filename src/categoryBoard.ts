@@ -4,10 +4,10 @@ export type CategoryBoardPreferences = { mode: CategoryBoardMode; anchors: Recor
 export type CategoryBoardGroup = BoardPoint & { id: string; name: string; ids: string[]; width: number; height: number; expanded: boolean };
 export const BOARD_IMAGE_SIZE = 172;
 
-export function readBoardPreferences(projectId: string): CategoryBoardPreferences {
+export function readBoardPreferences(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)): CategoryBoardPreferences {
   const fallback: CategoryBoardPreferences = { mode: 'free', anchors: {}, expanded: [], autoNext: false };
   try {
-    const saved = JSON.parse(localStorage.getItem(`folder-sort-board:${projectId}`) || 'null');
+    const saved = JSON.parse(read(`folder-sort-board:${projectId}`) || 'null');
     if (!saved || typeof saved !== 'object') return fallback;
     const anchors: Record<string, BoardPoint> = {};
     for (const [id, point] of Object.entries(saved.anchors || {}).slice(0, 10000)) {

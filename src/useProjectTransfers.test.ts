@@ -78,3 +78,52 @@ it('only submits the latest discovery when drops finish out of order', async () 
   });
   expect(run).toHaveBeenCalledOnce();
 });
+
+for (const kind of ['file', 'folder'] as const) it(`cancels pending image discovery when opening a saved project ${kind}`, async () => {
+  const pending = deferred(), run = vi.fn().mockResolvedValue(true);
+  mocks.droppedFiles.mockReturnValue(pending.promise);
+  const { result } = renderHook(() => useProjectTransfers(options('a', run)));
+  let drop!: Promise<void>;
+  act(() => { drop = result.current.drop({} as DataTransfer); });
+  await act(async () => {
+    const saved = new File(['project'], kind === 'file' ? 'study.sortboard' : 'project.json');
+    if (kind === 'file') await result.current.importZip(saved);
+    else await result.current.importFolder([saved]);
+    pending.resolve(items); await drop;
+  });
+  expect(run).toHaveBeenCalledOnce();
+  expect(run.mock.calls[0][0]).toMatch(/^Importing project/);
+});
+
+for (const suffix of ['zip', 'sortboard']) it(`discovers an image directory whose name ends in .${suffix} instead of opening it as a project file`, async () => {
+  const run = vi.fn().mockResolvedValue(true), transfer = {
+    files: [new File([], `Research.${suffix}`)],
+    items: [{ kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true }) }],
+  } as unknown as DataTransfer;
+  mocks.droppedFiles.mockResolvedValue(items);
+  const { result } = renderHook(() => useProjectTransfers(options('a', run)));
+  await act(async () => { await result.current.drop(transfer); });
+  expect(mocks.droppedFiles).toHaveBeenCalledWith(transfer);
+  expect(run.mock.calls[0][0]).toBe('Adding images…');
+});
+
+it('reports an unreadable drop without starting a project import', async () => {
+  const run = vi.fn().mockResolvedValue(true), config = options('a', run), transfer = {
+    files: [new File([], 'Research.zip')],
+    items: [{ kind: 'file', webkitGetAsEntry: () => { throw new Error('Cannot read drop'); } }],
+  } as unknown as DataTransfer;
+  const { result } = renderHook(() => useProjectTransfers(config));
+  await act(async () => { await result.current.drop(transfer); });
+  expect(config.setError).toHaveBeenCalledWith('Error: Cannot read drop');
+  expect(run).not.toHaveBeenCalled();
+});
+
+it('discards discovery as soon as another project action starts, before its new ID is available', async () => {
+  const pending = deferred(), run = vi.fn().mockResolvedValue(true);
+  mocks.droppedFiles.mockReturnValue(pending.promise);
+  const { result } = renderHook(() => useProjectTransfers(options('a', run)));
+  let drop!: Promise<void>;
+  act(() => { drop = result.current.drop({} as DataTransfer); result.current.cancelDiscovery(); });
+  await act(async () => { pending.resolve(items); await drop; });
+  expect(run).not.toHaveBeenCalled();
+});

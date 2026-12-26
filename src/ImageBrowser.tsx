@@ -1,10 +1,12 @@
+import { PreviewIssues } from './PreviewChecks';
 import { contextKey, useContextMenu, type ContextTrigger } from './ContextMenu';
 import * as React from 'react';
+import { onWorkspaceCapture } from './projectWorkspaceEvents';
 import { PointerSession } from './pointerSession';
 import { browserContext, browserSession, BrowserRangeSelection, BrowserScroll, persistedBrowserView } from './browserSession';
 import { createPortal } from 'react-dom';
 import StagingIntake from './StagingIntake';
-import { ArrowDownUp, ChevronLeft, ChevronRight, Expand, FolderInput, LocateFixed, Minimize2, PanelLeftClose, PanelLeftOpen, Plus, Search, Shuffle, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, Expand, FolderInput, LocateFixed, Minimize2, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Search, Shuffle, SlidersHorizontal, X } from 'lucide-react';
 import { DraggableCard, type DraggableCardProps } from './DraggableCard';
 import { browserGeometry, browserWidthLimit, effectiveBrowserWidth, filterBrowserImages, readImageBrowserView, type BrowserFilter } from './imageBrowserView';
 import { useThumbnails, type ImageThumbnailCache } from './imageThumbnails';
@@ -23,6 +25,8 @@ type Props = {
   importedImageIds?: string[];
   onBoardIds: ReadonlySet<string>; selectedIds: ReadonlySet<string>; draggingId?: string; multiSelect: boolean;
   busy: boolean; preparing: boolean; clipEnabled: boolean; order: PileOrder; reversed: boolean; status: string;
+  folderOrderAvailable: boolean;
+  folderOrder?: { loading: boolean; stale: boolean; error: string; refresh: () => void };
   expanded: boolean; onExpanded: (expanded: boolean) => void; regionRef: React.RefObject<HTMLElement>;
   onPanel: (view: { width: number; collapsed: boolean; expanded: boolean }) => void;
   onOrder: (order: PileOrder) => void; onReverse: () => void; onShuffle: () => void;
@@ -115,13 +119,15 @@ export default function ImageBrowser(props: Props) {
   const visibleImages = [...focused, ...[...visible].map(index => rest[index])];
   useThumbnails(props.thumbnails, visibleImages.map(image => image.id), !view.collapsed, false);
 
+  const snapshotView = useStableCallback(() => persistedBrowserView(context, scrollState.last));
   const saveView = useStableCallback(() => {
-    try { localStorage.setItem(`folder-sort-browser:${props.projectId}`, JSON.stringify(persistedBrowserView(context, scrollState.last))); } catch { /* Browsing works without localStorage. */ }
+    try { localStorage.setItem(`folder-sort-browser:${props.projectId}`, JSON.stringify(snapshotView())); } catch { /* Browsing works without localStorage. */ }
   });
   React.useEffect(saveView, [view, saveView]);
   React.useEffect(() => {
+    const stopCapture = onWorkspaceCapture(props.projectId, 'browser', () => snapshotView());
     window.addEventListener('pagehide', saveView);
-    return () => { window.removeEventListener('pagehide', saveView); saveView(); };
+    return () => { stopCapture(); window.removeEventListener('pagehide', saveView); saveView(); };
   }, [saveView]);
   React.useLayoutEffect(() => props.onPanel({ width: view.width, collapsed: view.collapsed, expanded }), [view.width, view.collapsed, expanded, props.onPanel]);
   React.useEffect(() => { if (view.stash !== 'all' && !props.categories.some(stash => stash.id === view.stash)) setView(current => ({ ...current, stash: 'all' })); }, [props.categories, view.stash]);
@@ -248,9 +254,12 @@ export default function ImageBrowser(props: Props) {
       <button type="button" aria-label={expanded ? 'Return to sorting board' : 'Expand image browser'} title={expanded ? 'Return to sorting board' : 'Expand image browser'} onClick={() => { setExpanded(!expanded); setView(current => ({ ...current, collapsed: false })); }}>{expanded ? <Minimize2 size={17} /> : <Expand size={17} />}</button>
       <button type="button" aria-label={view.collapsed ? 'Show image browser' : 'Collapse image browser'} title={view.collapsed ? 'Show image browser' : 'Collapse image browser'} onClick={() => { setExpanded(false); setView(current => ({ ...current, collapsed: !current.collapsed })); }}>{view.collapsed ? <PanelLeftOpen className="image-browser__dock-icon" size={18} /> : <PanelLeftClose className="image-browser__dock-icon" size={18} />}</button></header>
     {!view.collapsed && <>
-      <div className="image-browser__controls"><div className="image-browser__status" role="group" aria-label="Sorting status filter">
+      <div className="image-browser__controls"><PreviewIssues /><div className="image-browser__status" role="group" aria-label="Sorting status filter">
         {(['all', 'unsorted', 'sorted'] as const).map(name => <button key={name} type="button" title={name === 'all' ? 'All project images' : name === 'unsorted' ? 'Images waiting or on Staging' : 'Images in folders'} aria-pressed={view.filter === name} onClick={() => filter(name)}>{name === 'all' ? 'All' : name === 'unsorted' ? 'Unsorted' : 'Sorted'} <span>{(name === 'all' ? props.images.length : name === 'unsorted' ? unsorted : props.images.length - unsorted).toLocaleString()}</span></button>)}
-      </div><div className="image-browser__order"><label>Order<select aria-label="Image browser order" value={props.order} disabled={props.preparing} onChange={event => props.onOrder(event.target.value as PileOrder)}><PileOrderOptions clipEnabled={props.clipEnabled} reversed={props.reversed} /></select></label>{orderHelp && <InfoHint label="About image order" text={orderHelp.text} reference={orderHelp.reference} />}{props.order === 'random' ? <button type="button" aria-label="Shuffle images" title="Shuffle images" onClick={props.onShuffle}><Shuffle size={16} /></button> : <button type="button" aria-label="Reverse image order" title="Reverse image order" disabled={props.preparing} aria-pressed={props.reversed} onClick={props.onReverse}><ArrowDownUp size={16} /></button>}</div>
+      </div><div className="image-browser__order"><label>Order<select aria-label="Image browser order" value={props.order} disabled={props.preparing} onChange={event => props.onOrder(event.target.value as PileOrder)}><PileOrderOptions clipEnabled={props.clipEnabled} reversed={props.reversed} folderAvailable={props.folderOrderAvailable} /></select></label>{orderHelp && <InfoHint label="About image order" text={orderHelp.text} reference={orderHelp.reference} />}{props.order === 'random' ? <button type="button" aria-label="Shuffle images" title="Shuffle images" onClick={props.onShuffle}><Shuffle size={16} /></button> : <button type="button" aria-label="Reverse image order" title="Reverse image order" disabled={props.preparing} aria-pressed={props.reversed} onClick={props.onReverse}><ArrowDownUp size={16} /></button>}
+        {props.folderOrder && <button type="button" aria-label="Refresh folder similarity" title="Refresh folder similarity" disabled={props.busy || props.preparing || props.folderOrder.loading || !!props.draggingId} onClick={props.folderOrder.refresh}><RotateCw size={16} className={props.folderOrder.loading ? 'is-spinning' : undefined} /></button>}
+      </div>
+      {props.folderOrder && (props.folderOrder.loading || props.folderOrder.error || props.folderOrder.stale) && <p className="image-browser__order-status" role={props.folderOrder.error ? 'alert' : 'status'}>{props.folderOrder.loading ? 'Preparing folder similarity…' : props.folderOrder.error || 'Folder or images changed · Refresh to update.'}</p>}
       <div className="image-browser__view-tools"><button type="button" className="image-browser__filter-toggle" aria-label="Filters & view" title="Filters & view" aria-expanded={options} onClick={() => setOptions(value => !value)}><SlidersHorizontal size={16} />Filters &amp; view{(view.stash !== 'all' || view.inFolder || view.query.trim()) && <span className="image-browser__filter-dot" aria-label="Filters active" />}</button>
         <label className="image-browser__size">Size<input type="range" aria-label="Browser thumbnail size" title="Thumbnail size" min={72} max={200} step={8} value={view.size} onChange={event => changeSize(Number(event.target.value))} /></label></div>
       {options && <div className="image-browser__options"><label className="image-browser__search"><Search size={16} /><input type="search" aria-label="Find images" placeholder="Filename or folder" value={view.query} onChange={event => changeFilters({ query: event.target.value })} /></label>

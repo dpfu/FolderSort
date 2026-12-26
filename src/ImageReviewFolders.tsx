@@ -4,6 +4,7 @@ import { folderAncestors, folderTree, visibleFolders, type FolderTreeNode } from
 import { parentPath } from './stashGeometry';
 import { displayReviewKey, reviewDestinationKey, reviewKey, type ImageReviewPreferences } from './imageReviewPreferences';
 import type { LibraryCategory, LibraryImage } from './libraryStore';
+import { folderLabelProblem } from './folderLabel';
 
 type Props = {
   image: LibraryImage; images: LibraryImage[]; categories: LibraryCategory[]; busy: boolean;
@@ -19,6 +20,7 @@ export default function ImageReviewFolders({ image, images, categories, busy, pr
   const root = React.useRef<HTMLElement>(null);
   const [query, setQuery] = React.useState(''), [searchCollapsed, setSearchCollapsed] = React.useState<string[]>([]);
   const [creating, setCreating] = React.useState(false), [name, setName] = React.useState('');
+  const nameProblem = folderLabelProblem(name), nameErrorId = React.useId();
   const [editing, setEditing] = React.useState<Editing>();
   const [hintPosition, setHintPosition] = React.useState({ left: 0, top: 0 });
   const roots = React.useMemo(() => folderTree(categories), [categories]);
@@ -126,8 +128,9 @@ export default function ImageReviewFolders({ image, images, categories, busy, pr
     </nav>
     <div className="image-review-folders__bottom">
       {!creating ? <button type="button" className="image-review-folders__new" disabled={busy} onClick={() => setCreating(true)}><FolderPlus size={17} /><span>New folder</span></button> : <form onSubmit={event => { event.preventDefault(); if (name.trim() && !busy) void onCreate(name.trim()).then(done => { if (done) { setCreating(false); setName(''); } }); }}>
-        <input type="text" aria-label="New folder name" autoFocus placeholder="Folder name" value={name} onChange={event => setName(event.target.value)} disabled={busy} required />
-        <div><button type="button" disabled={busy} onClick={() => { setCreating(false); setName(''); }}>Cancel</button><button type="submit" className="image-review-folders__create" disabled={busy || !name.trim()}>Create & move</button></div>
+        <input type="text" aria-label="New folder name" aria-invalid={!!nameProblem} aria-describedby={nameProblem ? nameErrorId : undefined} autoFocus placeholder="Folder name" value={name} onChange={event => setName(event.target.value)} disabled={busy} required />
+        {nameProblem && <p role="alert" id={nameErrorId}>{nameProblem}</p>}
+        <div><button type="button" disabled={busy} onClick={() => { setCreating(false); setName(''); }}>Cancel</button><button type="submit" className="image-review-folders__create" disabled={busy || !name.trim() || !!nameProblem}>Create & move</button></div>
       </form>}
     </div>
     {editing && <div className="image-review-folders__hint" id="image-review-shortcut-help" role="status" aria-live="polite" style={hintPosition}>{editing.message}</div>}

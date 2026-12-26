@@ -1,0 +1,60 @@
+# Releasing Folder Sort
+
+## Version policy
+
+The application version comes from `package.json` and appears in Help on the project screen and in the workspace. Keep both root version entries in `package-lock.json` in sync. A local candidate carries the target version and an **Unreleased** changelog heading until publication is approved. Check the [live manifest](https://dpfu.github.io/FolderSort/site-manifest.json) for the exact published revision. The old 0.1.0 package number covered several builds.
+
+- Use a patch such as `0.2.1` for corrective releases. Use a minor such as `0.3.0` for a new workflow or a deliberate output format change. Explain changes to existing workflows and outputs in the release notes.
+- Use a suffix such as `0.3.0-beta.1` for an explicitly distributed trial. Test it on an isolated origin with disposable data. Keep the production origin stable.
+- Reserve `1.0.0` for the [validated research milestone](ROADMAP.md). For each public release, record a dated changelog entry, a `vX.Y.Z` tag and a GitHub Release pointing to the verified commit.
+
+### Compatibility order
+
+1. **Browser projects come first.** Preserve the origin, IndexedDB contents, local IDs, originals, folder tree, assignments, staging and positions. Preserve saved views and preferences where possible. Never use a storage reset as an upgrade. For a schema change, design and test a migration, interruption recovery and a compatible fallback before publishing.
+2. **Saved files are portable copies.** Keep older imports working where practical. Validate before committing a restore. Unsupported or corrupt files must leave current projects intact. Reopening a file creates fresh local IDs.
+3. **Research outputs can evolve.** Document changed fields and their meaning in the README and changelog. Keep a single assignments CSV. Compare IDs only within the same local project.
+
+Number each format independently. In 0.2.0 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
+
+## Prepare and verify locally
+
+Review the diff from the published commit, including the Pages workflow and manifest generator. Update the changelog with each push. Set the target version, check both Help views and run the following from the candidate checkout with Node 22.12 or newer, Python 3 and an unused local port.
+
+```sh
+npm ci
+npx playwright install chromium firefox webkit
+npm test
+npm run build
+export PLAYWRIGHT_PORT=44961 PLAYWRIGHT_SERVER=preview
+npx playwright test e2e/stash-workflow.spec.ts --project=chromium --grep 'touch can take the top image'
+npm run test:e2e
+npx playwright test e2e/path-recovery.spec.ts e2e/transfer-integrity.spec.ts e2e/preview-health.spec.ts e2e/save-project.spec.ts
+```
+
+Read the live manifest and confirm the full revision against the intended baseline. Replace the example below when Pages changes. Build with the production base path **after** the root-path browser tests.
+
+```sh
+baseline=b383a08627e28969fb5ca1b9d7d123e830788be5
+npm run build -- --base /FolderSort/
+npm run test:upgrade -- "$baseline"
+```
+
+The upgrade test downloads the published manifest and checks the revision, file sizes and SHA-256 digests. To reuse a local copy with the same directory layout, run `npm run test:upgrade -- "$baseline" dist /path/to/mirror`. Stop on any mismatch. Each engine runs the published files and then the candidate at the same isolated HTTPS address in a disposable profile. No real browser projects are read.
+
+The old app imports two synthetic projects. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
+
+Record the baseline, candidate commit, results, warnings and untested environments. If inference changes, include the [opt-in model check](docs/WORKFLOW.md#folder-naming-and-image-similarity). Validate device-specific fixes on the affected hardware. Stop for unexpected data changes or failed checks.
+
+After creating a clean local checkpoint, rehearse the Pages manifest step on its production build. Verify the revision and the file list against the build.
+
+```sh
+git status --short
+GITHUB_REPOSITORY=dpfu/FolderSort GITHUB_SHA="$(git rev-parse HEAD)" python3 scripts/pages-manifest.py dist
+```
+
+## Publish only with approval
+
+1. Review the local checkpoint and obtain approval for integration. Reconcile with current `main`, date the changelog for the release and repeat the checks on the final commit. Refresh the baseline if Pages changed.
+2. **A push to main or a manual run of Test and publish can deploy Pages.** Obtain approval for the push and deployment first. The workflow tests Chromium, builds with `/FolderSort/` and generates `site-manifest.json` before uploading. The three-engine upgrade rehearsal is a local release check.
+3. Confirm the deployment succeeded, verify the live manifest revision and asset hashes, and smoke-test Help, reopening and saving in a disposable profile. With approval, tag that exact commit and publish the GitHub Release with changes, compatibility notes and known limits.
+4. If verification fails, pause distribution. Preserve browser data and diagnose with a copy. Redeploy a known good build only if it can read the current storage safely and deployment is approved. Otherwise prepare a forward fix and rehearse it against the affected build. Never ask users to clear site data to recover.

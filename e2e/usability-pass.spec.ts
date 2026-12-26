@@ -2,7 +2,7 @@ import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import { mockClipInference } from './clipFixtures';
-import { fitBoard, openBoardTools, openWorkspaceExport, showImageBrowser } from './menuBar';
+import { fitBoard, openWorkspaceExport, showImageBrowser } from './menuBar';
 
 const board = (page: Page) => page.getByTestId('board-root');
 const idle = (page: Page) =>
@@ -87,19 +87,19 @@ test('PNG export recovers a corrupt cached thumbnail from its readable original'
 });
 
 for (const method of ['color', 'clip'])
-  test(`board-wide ${method} additions can be selected, dragged and moved into a folder`, async ({
+  test(`preview ${method} additions can be selected, dragged and moved into a folder`, async ({
     page,
   }) => {
     await seed(page);
     const original = (await records(page))
       .filter((image) => image.rootOnBoard !== false)
       .map((image) => image.id);
-    await openBoardTools(page);
-    const tools = page.locator('.workspace-similarity');
-    await tools
-      .getByRole('combobox', { name: 'Similarity method', exact: true })
-      .selectOption(method);
-    await tools.getByRole('button', { name: 'Add matches', exact: true }).click();
+    await board(page).locator('.card').first().click();
+    await page.getByRole('button', { name: 'Show related image suggestions', exact: true }).click();
+    const tools = page.getByRole('region', { name: 'Similar image suggestions', exact: true });
+    await tools.getByRole('combobox', { name: 'Suggestion method', exact: true }).selectOption(method);
+    await expect(tools).toHaveAttribute('aria-busy', 'false');
+    await tools.getByRole('button', { name: 'Add 3', exact: true }).click();
     await expect
       .poll(async () => (await records(page)).filter((image) => image.rootOnBoard !== false).length)
       .toBe(4);
@@ -109,7 +109,9 @@ for (const method of ['color', 'clip'])
       (image) => image.rootOnBoard !== false && !original.includes(image.id),
     );
     expect(added).toHaveLength(3);
-    // The default result is a selected group: it must also move without a reset.
+    await fitBoard(page);
+    for (let i = 0; i < added.length; i++) await page.getByTestId('card-' + added[i].id).click(i ? { modifiers: ['Shift'] } : {});
+    // Accepted previews support group and individual movement, like existing images.
     const groupTarget = page.getByTestId('card-' + added[0].id);
     const groupBox = (await groupTarget.boundingBox())!;
     await page.mouse.move(groupBox.x + groupBox.width / 2, groupBox.y + groupBox.height / 2);

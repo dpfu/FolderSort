@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0 / 26 December 2026
+
+Changes since the published build at `b383a08`. The [release process](RELEASING.md) explains how to check the running version and verify upgrades.
+
+- Continue working with projects in the same browser. Repeated imports and Undo preserve unique paths. Older duplicate paths are recovered on opening, with a notice and the original source paths available in the CSV.
+- Save a resumable `.sortboard` file with originals, folder positions, views and shortcuts. Open a file as an independent project. Check ZIP integrity before restoring and keep the active project intact on failure.
+- Preserve folder label whitespace and avoid collisions between exported names, including Unicode variants. Export both board PNG views offline after loading the app.
+- Find unavailable previews on the project screen and in the image browser. Keep the originals in the project and exports.
+- Compare exports from the same project with four additional `assignments.csv` fields, `image_id`, `status`, `folder_id` and `parent_folder_id`. Opening a saved file creates new local IDs. See the [column definitions](README.md#comparing-assignments-over-time).
+- Arrange selected images in a row, column or collage with Undo. Improve desktop gestures, folder placement, name validation and transitions between projects.
+- Order the image browser by similarity to the open folder. Remove free-text CLIP queries from the preview picker. Filename filtering, image similarity and suggested folder names remain available.
+- Show the application version in Help on both screens.
+
+**Local verification on 26 December 2026.** Both production builds, 296 unit and component tests and 268 Chromium workflows passed. A focused set of 15 recovery, preview, export and save checks passed in each of Chromium, Firefox and WebKit. Each engine also upgraded two synthetic projects from the eight verified Pages files at `b383a08` and preserved all eight originals, folder assignments, board positions and the tested browser preference. The upgrade used disposable profiles with CLIP disabled. Real-model inference and physical devices were outside this run.
+
+## Earlier development notes
+
+The entries below describe earlier builds. Features such as free-text search changed during development.
+
 ## CLIP memory and interrupted-session recovery
 
 - Replace the newly added 170 MB fp32 text encoder with the matching 43 MB q8 text encoder on the worker CPU. Keep image embeddings, their checkpoint/cache key and image-to-image ranking unchanged. Enabling CLIP still prepares both encoders; total model weights are now about 88 MB, excluding runtime and working memory.
@@ -33,8 +52,6 @@
 - Random and related-image drafts accept exactly where previewed. Overlaps are allowed, with no automatic camera adjustment or movement of existing images/folders.
 - Accepted photos make a short in-place settle, respect reduced motion, remain immediately draggable and appear above earlier images. Paired minus and Undo retain originals and positions.
 
-
-Changes to Folder Sort are recorded here with each push.
 
 ## 2026-11-05
 

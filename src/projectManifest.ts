@@ -1,7 +1,8 @@
 import type { LibraryCategory, LibraryImage, ProjectSettingsData } from './imageStore';
-import { cleanRelativePath, cleanCategoryName } from './imageStore';
+import { cleanRelativePath, storedCategoryName } from './imageStore';
 import { isVisualAnalysis } from './imageAnalysis';
 import { isContentAnalysis } from './contentSimilarity';
+import { parseProjectWorkspace, type ProjectWorkspace } from './projectWorkspace';
 
 export type BackupV2 = {
   format: 'folder-sort-project';
@@ -10,14 +11,17 @@ export type BackupV2 = {
   settings: ProjectSettingsData;
   categories: Array<Omit<LibraryCategory, 'projectId'>>;
   images: Array<Omit<LibraryImage, 'projectId'> & { file: string }>;
+  workspace?: ProjectWorkspace;
 };
 
-type ParsedBackup = Pick<BackupV2, 'name' | 'settings' | 'categories' | 'images'>;
+type ParsedBackup = Pick<BackupV2, 'name' | 'settings' | 'categories' | 'images' | 'workspace'>;
 
 export function parseBackup(raw: string): ParsedBackup {
-  const value: unknown = JSON.parse(raw);
+  let value: unknown;
+  try { value = JSON.parse(raw); }
+  catch { throw new Error('This project file contains invalid project data. Try the original file or another backup.'); }
   if (!value || typeof value !== 'object') throw new Error('Invalid project manifest');
-  const backup = value as { format?: unknown; version?: unknown; name?: unknown; images?: unknown; categories?: unknown; settings?: unknown };
+  const backup = value as { format?: unknown; version?: unknown; name?: unknown; images?: unknown; categories?: unknown; settings?: unknown; workspace?: unknown };
   if ((backup.format !== 'folder-sort-project' && backup.format !== 'sortboard-image-library') ||
       (backup.version !== 1 && backup.version !== 2) ||
       typeof backup.name !== 'string' || !backup.name.trim() || !Array.isArray(backup.images)) {
@@ -36,15 +40,18 @@ export function parseBackup(raw: string): ParsedBackup {
     if (!category || typeof category.id !== 'string' || !/^[\w-]+$/.test(category.id) ||
         categoryIds.has(category.id) || typeof category.name !== 'string' ||
         typeof category.createdAt !== 'number' || !Number.isFinite(category.createdAt) || category.createdAt < 0) throw new Error('Invalid folder record');
-    const cleanName = cleanCategoryName(category.name);
+    storedCategoryName(category.name);
     if (category.layoutInitialized !== undefined && typeof category.layoutInitialized !== 'boolean') throw new Error('Invalid folder layout');
     if ([category.unnamed, category.namingPrompted].some(value => value !== undefined && typeof value !== 'boolean')) throw new Error('Invalid folder naming state');
-    if (cleanName !== category.name || categoryNames.has(cleanName.toLocaleLowerCase())) throw new Error('Invalid folder name');
+    // Older exports can contain leading/trailing spaces. They are valid saved
+    // labels, including in parent prefixes; preserve them exactly so importing
+    // never silently reparents a child or merges two distinct legacy folders.
+    // Canonical separators, traversal checks and reserved names still apply.
+    if (categoryNames.has(category.name.toLocaleLowerCase())) throw new Error('Invalid folder name');
     categoryIds.add(category.id);
-    categoryNames.add(cleanName.toLocaleLowerCase());
+    categoryNames.add(category.name.toLocaleLowerCase());
   }
   const ids = new Set<string>();
-  const paths = new Set<string>();
   for (const image of images) {
     if (!image || typeof image.id !== 'string' || !/^[\w-]+$/.test(image.id) || ids.has(image.id) ||
         typeof image.path !== 'string' || typeof image.file !== 'string' ||
@@ -73,17 +80,21 @@ export function parseBackup(raw: string): ParsedBackup {
         (typeof image.fileModifiedAt !== 'number' || !Number.isFinite(image.fileModifiedAt) || Math.abs(image.fileModifiedAt) > 8.64e15)) {
       throw new Error('Invalid image file date');
     }
-    if (cleanRelativePath(image.path) !== image.path || paths.has(image.path)) throw new Error('Invalid or duplicate image path');
-    paths.add(image.path);
+    if (cleanRelativePath(image.path) !== image.path) throw new Error('Invalid image path');
+    if (image.originalPath !== undefined && (typeof image.originalPath !== 'string' || cleanRelativePath(image.originalPath) !== image.originalPath)) {
+      throw new Error('Invalid original image path');
+    }
     if (cleanRelativePath(image.file) !== `images/${image.id}/${image.path.split('/').at(-1)}`) {
       throw new Error('Invalid image asset path');
     }
     ids.add(image.id);
   }
+  const workspace = parseProjectWorkspace(backup.workspace, categoryIds, ids);
   return {
     name: backup.name,
     settings: { clipEnabled },
     categories: (categories as BackupV2['categories']).map(({ id, name, createdAt, layoutInitialized, unnamed, namingPrompted }) => ({ id, name, createdAt, ...(layoutInitialized === undefined ? {} : { layoutInitialized }), ...(unnamed === undefined ? {} : { unnamed }), ...(namingPrompted === undefined ? {} : { namingPrompted }) })),
     images: images.map((image) => ({ ...image, categoryId: backup.version === 2 ? image.categoryId || null : null })),
+    ...(workspace ? { workspace } : {}),
   };
 }

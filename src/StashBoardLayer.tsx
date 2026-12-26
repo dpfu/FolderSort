@@ -11,6 +11,7 @@ import { useThumbnailUrls } from './useThumbnailUrls';
 import type { ImageThumbnailCache } from './imageThumbnails';
 import type { StashTile } from './stashBoard';
 import type { RenameStash } from './useActionHistory';
+import { folderLabelProblem } from './folderLabel';
 
 export default function StashBoardLayer({ groups, urls, thumbnailCache, zoom, busy, hoverId, pulseId, editingId, images, onImageStart, onImageMove, onImageEnd, onImageDrop, onOpen, onMove, onPreviewMove, onCancelMove, onRename, onFinishNaming, onRequestMove, onDelete }: {
   images: Map<string, LibraryImage>; thumbnailCache?: ImageThumbnailCache;
@@ -53,8 +54,7 @@ function Stash({ group, urls, thumbnailCache, zoom, busy, hoverId, pulseId, edit
   const empty = group.directCount === 0 && group.totalCount === 0 && group.childCount === 0;
   const finishEditing = () => { initialNaming.current = false; setEditing(false); setError(''); onFinishNaming(group.id); };
   const saveName = async () => {
-    const parent = group.name.includes('/') ? group.name.slice(0, group.name.lastIndexOf('/') + 1) : '';
-    if (name.trim()) await onRename(group.id, parent + name.trim(), { initialNaming: initialNaming.current });
+    if (name.trim()) await onRename(group.id, name.trim(), { initialNaming: initialNaming.current });
   };
   const commit = async () => {
     if (busy || !name.trim()) return; const ticket = renameTask.begin(); if (!ticket) return;
@@ -74,8 +74,8 @@ function Stash({ group, urls, thumbnailCache, zoom, busy, hoverId, pulseId, edit
         {...gestures.handle}>
         <Folder size={19} aria-hidden="true" />{!editing && <strong>{group.name.split('/').at(-1)}</strong>}
       </button>
-      {editing && <form onSubmit={event => { event.preventDefault(); void commit(); }}><input ref={input} aria-label="Folder name" aria-invalid={!!error} aria-describedby={error ? `stash-error-${group.id}` : undefined} value={name} disabled={busy} maxLength={120} onChange={event => { setName(event.target.value); setError(''); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); finishEditing(); setName(group.name.split('/').at(-1)!); } }} /><button type="submit" disabled={busy || !name.trim()}>Save</button></form>}
-      <ActionMenu label={`Folder actions for ${group.name}`} className="stash-tile__menu">
+      {editing && <form onSubmit={event => { event.preventDefault(); void commit(); }}><input ref={input} aria-label="Folder name" aria-invalid={!!error} aria-describedby={error ? `stash-error-${group.id}` : undefined} value={name} disabled={busy} maxLength={120} onChange={event => { setName(event.target.value); setError(folderLabelProblem(event.target.value) || ''); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); finishEditing(); setName(group.name.split('/').at(-1)!); } }} /><button type="submit" disabled={busy || !name.trim() || !!folderLabelProblem(name)}>Save</button></form>}
+      <ActionMenu label={`Folder actions for ${group.name}`} className="stash-tile__menu" floating>
         <p><span>{group.directCount.toLocaleString()} {group.directCount === 1 ? 'image' : 'images'} here</span>{group.childCount > 0 && <span>{group.totalCount.toLocaleString()} including subfolders</span>}</p>
         <button type="button" className="action-menu__item" data-close-menu disabled={busy} aria-label={`Rename folder ${group.name}`} onClick={() => { initialNaming.current = editingId === group.id; onFinishNaming(group.id); setName(group.name.split('/').at(-1)!); setEditing(true); }}><Pencil size={15} aria-hidden="true" /><span>Rename</span></button>
         <button type="button" className="action-menu__item" data-close-menu disabled={busy} onClick={() => onRequestMove(group.id)}><FolderInput size={15} aria-hidden="true" /><span>Move folder…</span></button>

@@ -1,17 +1,19 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
+import { renameCategory, getImageBlob, addImages, assignImageCategories, createCategory, createProject, exportSortedDirectory, importProjectFiles, listCategories, listImages, listProjects, placeImagesOnBoard } from './libraryStore';
 import { parseBackup } from './projectManifest';
 
 const image = { id: 'one', path: 'one.png', file: 'images/one/one.png', mime: 'image/png', size: 1, addedAt: 1, categoryId: null };
 const manifest = { format: 'folder-sort-project', version: 2, name: 'Backup', categories: [], images: [image] };
-it('rejects non-finite, fractional and duplicate backup records before reading assets or writing a project', async () => {
+it('rejects non-finite values, fractional sizes, duplicate IDs and invalid asset references before reading assets or writing a project', async () => {
   const before = await listProjects(), read = vi.fn(async () => new Blob(['a']));
   const invalid = [
     JSON.stringify(manifest).replace('"size":1', '"size":1e400'),
     JSON.stringify({ ...manifest, images: [{ ...image, size: 1.5 }] }),
     JSON.stringify(manifest).replace('"addedAt":1', '"addedAt":1e400'),
-    JSON.stringify({ ...manifest, images: [image, { ...image, id: 'two', file: 'images/two/one.png' }] }),
+    JSON.stringify({ ...manifest, images: [image, image] }),
+    JSON.stringify({ ...manifest, images: [image, { ...image, id: 'two' }] }),
+    JSON.stringify({ ...manifest, images: [{ ...image, originalPath: '../one.png' }] }),
     JSON.stringify({ ...manifest, images: [{ ...image, path: '../one.png' }] }),
     JSON.stringify({ ...manifest, categories: [{ id: 'stash', name: 'Stash', createdAt: -1 }] }),
   ];
@@ -29,6 +31,24 @@ it('round-trips explicit untitled state without interpreting a folder’s litera
   expect(parseBackup(JSON.stringify({ ...manifest, categories: [folder] })).categories).toEqual([folder]);
   expect(parseBackup(JSON.stringify({ ...manifest, categories: [{ ...folder, unnamed: false }] })).categories[0].unnamed).toBe(false);
   expect(() => parseBackup(JSON.stringify({ ...manifest, categories: [{ ...folder, unnamed: 'true' }] }))).toThrow('naming state');
+});
+it('restores legacy whitespace in folder names without changing hierarchy, assignments or image positions', async () => {
+  const categories = [{ id: 'parent', name: 'Analysis ', createdAt: 1 }, { id: 'child', name: 'Analysis /Detail ', createdAt: 2 }, { id: 'distinct', name: 'Analysis', createdAt: 3 }];
+  const backup = { ...manifest, categories, images: [{ ...image, categoryId: 'child', boardScope: 'child', boardX: 320, boardY: 180, placement: 'board' }] };
+  const parsed = parseBackup(JSON.stringify(backup));
+  expect(parsed.categories).toEqual(categories);
+  expect(parseBackup(JSON.stringify({ ...backup, ...parsed })).categories).toEqual(categories);
+  const project = await importProjectFiles(async () => JSON.stringify(backup), async () => new Blob(['a']));
+  const folders = await listCategories(project.id), [restored] = await listImages(project.id);
+  expect(folders.map(folder => folder.name).sort()).toEqual(categories.map(folder => folder.name).sort());
+  expect(restored).toMatchObject({ categoryId: folders.find(folder => folder.name === 'Analysis /Detail ')!.id, boardX: 320, boardY: 180 });
+  expect(await (await getImageBlob(restored.id))!.text()).toBe('a');
+});
+it('keeps rejecting unsafe paths and duplicate legacy names', () => {
+  for (const name of [' ../Outside ', '/absolute ', 'Parent//Child ', 'Parent\\Child ', 'Parent/./Child ', 'Parent/../Child ', 'Name\0']) {
+    expect(() => parseBackup(JSON.stringify({ ...manifest, categories: [{ id: 'f', name, createdAt: 1 }] }))).toThrow();
+  }
+  expect(() => parseBackup(JSON.stringify({ ...manifest, categories: [{ id: 'one', name: 'Analysis ', createdAt: 1 }, { id: 'two', name: 'analysis ', createdAt: 2 }] }))).toThrow('folder name');
 });
 it('rolls back imported images and stashes when a later asset is missing', async () => {
   const before = await listProjects();
@@ -87,7 +107,26 @@ it('exports waiting, staged and assigned originals exactly once, reserving speci
   expect(folders.has('_Unsorted (2)')).toBe(true);
   expect(await files.get('_Unsorted/waiting.png')!.text()).toBe('waiting');
   expect(await files.get('_Staging/staged.png')!.text()).toBe('staged');
-  expect(await files.get('assignments.csv')!.text()).toContain('"assigned.png","_Staging/Child","_Staging (2)/Child/assigned.png"');
+  const parent = (await listCategories(project.id)).find(folder => folder.name === '_Staging')!;
+  const id = (path: string) => images.find(image => image.path === path)!.id;
+  const header = 'original_path,category,exported_path,image_id,status,folder_id,parent_folder_id';
+  expect(await files.get('assignments.csv')!.text()).toBe([
+    header,
+    `"assigned.png","_Staging/Child","_Staging (2)/Child/assigned.png","${id('assigned.png')}","assigned","${collision.id}","${parent.id}"`,
+    `"staged.png","","_Staging/staged.png","${id('staged.png')}","staged","",""`,
+    `"waiting.png","","_Unsorted/waiting.png","${id('waiting.png')}","waiting","",""`,
+    '',
+  ].join('\r\n'));
+
+  // Rename a parent and move a waiting image into it. Existing IDs stay fixed.
+  await renameCategory(parent.id, 'News, "local"');
+  await assignImageCategories(project.id, [{ id: id('waiting.png'), categoryId: parent.id }]);
+  const before = await listImages(project.id);
+  await exportSortedDirectory(project.id, directory());
+  const csv = await files.get('assignments.csv')!.text();
+  expect(csv).toContain(`"assigned.png","News, ""local""/Child","News, _local_/Child/assigned.png","${id('assigned.png')}","assigned","${collision.id}","${parent.id}"`);
+  expect(csv).toContain(`"waiting.png","News, ""local""","News, _local_/waiting.png","${id('waiting.png')}","assigned","${parent.id}",""`);
+  expect(await listImages(project.id)).toEqual(before);
 });
 it.each(['images', 'meta'])('rolls back a synchronous %s write failure during backup restore', async storeName => {
   const before = await listProjects(), db = await (await import('./libraryDatabase')).database;
@@ -123,4 +162,58 @@ it('restores SVG MIME types from the manifest and decodes older untyped restores
   expect((await getImageBlob(record.id))!.type).toBe('image/svg+xml');
   expect(await (await getImageBlob(record.id))!.text()).toBe(svg);
   expect((await db.get('assets', record.id))!.type).toBe('application/octet-stream');
+});
+
+it('recovers duplicate paths after validating each original asset and reserving later names', async () => {
+  const records = ['one', 'two', 'three', 'four'].map((id, i) => {
+    const name = i === 3 ? 'one (2).png' : 'one.png';
+    return { ...image, id, path: 'Study.v1/' + name, file: 'images/' + id + '/' + name, boardX: i, boardY: 40 };
+  });
+  const raw = JSON.stringify({ ...manifest, images: records });
+  const before = await listProjects();
+  await expect(importProjectFiles(async () => raw, async path =>
+    path === records[1].file ? undefined : new Blob(['a']))).rejects.toThrow('Missing or changed original');
+  expect(await listProjects()).toEqual(before);
+  const read = vi.fn(async (path: string) => new Blob([String(records.findIndex(row => row.file === path))]));
+  const project = await importProjectFiles(async () => raw, read);
+  const rows = (await listImages(project.id)).sort((a, b) => a.boardX! - b.boardX!);
+  expect(rows.map(row => row.path)).toEqual(['Study.v1/one.png', 'Study.v1/one (3).png', 'Study.v1/one (4).png', 'Study.v1/one (2).png']);
+  for (const [i, row] of rows.entries()) {
+    expect(await (await getImageBlob(row.id))!.text()).toBe(String(i));
+  }
+});
+
+it('reserves equivalent Unicode names across nested folders, files and the CSV on disk', async () => {
+  const project = await createProject('Unicode');
+  const one = await createCategory(project.id, 'Café/Print');
+  const two = await createCategory(project.id, 'Cafe\u0301/Print');
+  await createCategory(project.id, 'Café/Print/É.png');
+  const paths = ['é.png', 'e\u0301.png', 'third.png', 'fourth.png', 'other/é.png'];
+  await addImages(project.id, paths.map(path => ({ path, file: new File([path], 'test.png', { type: 'image/png' }) })));
+  const records = await listImages(project.id);
+  await assignImageCategories(project.id, records.map(row => ({ id: row.id, categoryId:
+    row.path === 'fourth.png' ? two.id : row.path === 'other/é.png' ? null : one.id })));
+  const names = new Map<string, string>(), files = new Map<string, Blob>();
+  const claim = (path: string, type: string) => {
+    const key = path.normalize('NFC').toLowerCase();
+    const previous = names.get(key);
+    if (previous && (previous !== path || type === 'file')) throw new Error('Colliding output ' + path);
+    names.set(key, path);
+  };
+  const directory = (prefix = ''): FileSystemDirectoryHandle => ({
+    getDirectoryHandle: async (name: string) => { claim(prefix + name, 'directory'); return directory(prefix + name + '/'); },
+    getFileHandle: async (name: string) => {
+      claim(prefix + name, 'file');
+      return { createWritable: async () => ({ write: async (blob: Blob) => { files.set(prefix + name, blob); }, close: async () => {} }) };
+    },
+  }) as unknown as FileSystemDirectoryHandle;
+  await exportSortedDirectory(project.id, directory());
+  expect(files.size).toBe(6);
+  const csv = await files.get('assignments.csv')!.text();
+  for (const [path, blob] of files) {
+    if (path === 'assignments.csv') continue;
+    const original = await blob.text();
+    const folder = original === 'fourth.png' ? two.name : original === 'other/é.png' ? '' : one.name;
+    expect(csv).toContain(`"${original}","${folder}","${path}"`);
+  }
 });

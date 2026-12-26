@@ -4,6 +4,7 @@ import { Check, Folder, LayoutDashboard, Plus, Search, X } from 'lucide-react';
 import { categoryColor, categoryCounts } from './categoryTree';
 import type { LibraryCategory, LibraryImage } from './libraryStore';
 import Modal from './Modal';
+import { folderLabelProblem } from './folderLabel';
 
 type Props = { categories: LibraryCategory[]; images: LibraryImage[]; selected: LibraryImage[]; busy: boolean;
   onChoose: (id: string | null) => Promise<void>; onClose: () => void; onCreate?: (name: string) => Promise<void> };
@@ -11,6 +12,7 @@ type Props = { categories: LibraryCategory[]; images: LibraryImage[]; selected: 
 export function StashPickerContent({ categories, images, selected, busy, onChoose, onClose, onCreate }: Props) {
   const [search, setSearch] = React.useState('');
   const [name, setName] = React.useState('');
+  const nameProblem = folderLabelProblem(name), nameErrorId = React.useId();
   const { task, running: pending, state: { error } } = useAsyncTask();
   const counts = React.useMemo(() => categoryCounts(images, categories), [images, categories]);
   const query = search.trim().toLocaleLowerCase();
@@ -31,7 +33,8 @@ export function StashPickerContent({ categories, images, selected, busy, onChoos
       </button>)}
       {!showRoot && !matches.length ? <p role="status">No folders match “{search.trim()}”.</p> : !categories.length && !query && <p>No folders yet.</p>}
     </div>
-    {onCreate && <form onSubmit={event => { event.preventDefault(); if (name.trim()) void choose(() => onCreate(name.trim())); }}><input aria-label="New folder name" placeholder="Or create a folder…" value={name} onChange={event => setName(event.target.value)} disabled={busy || pending} /><button type="submit" disabled={busy || pending || !name.trim()}><Plus size={17} />Create folder</button></form>}
+    {onCreate && <form onSubmit={event => { event.preventDefault(); if (name.trim()) void choose(() => onCreate(name.trim())); }}><input aria-label="New folder name" aria-invalid={!!nameProblem} aria-describedby={nameProblem ? nameErrorId : undefined} placeholder="Or create a folder…" value={name} onChange={event => setName(event.target.value)} disabled={busy || pending} /><button type="submit" disabled={busy || pending || !name.trim() || !!nameProblem}><Plus size={17} />Create folder</button></form>}
+    {nameProblem && <p role="alert" id={nameErrorId}>{nameProblem}</p>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

@@ -28,7 +28,7 @@ vi.mock('framer-motion', () => ({
       return React.createElement('div', { ...domProps, ref });
     }),
   },
-  useMotionValue: () => ({ set: () => undefined }),
+  useMotionValue: () => ({ set: () => undefined, stop: () => undefined }),
   useSpring: (value: unknown) => value,
   useReducedMotion: () => false,
   useDragControls: () => ({ start: () => undefined }),

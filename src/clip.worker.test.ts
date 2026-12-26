@@ -15,6 +15,17 @@ async function run() {
   await import('./clip.worker');
   await worker.onmessage({ data: { kind: 'pixels', requestId: 1, id: 'one', width: 1, height: 1, pixels: new Uint8ClampedArray(4) } });
 }
+it('ranks the complete folder profile in the worker using cached image vectors', async () => {
+  const worker = { postMessage: runtime.post, onmessage: undefined as unknown as (event: { data: object }) => Promise<void> };
+  vi.stubGlobal('self', worker); vi.stubGlobal('navigator', {});
+  const { packVector, normalizeVector } = await import('./contentSimilarity');
+  const vector = (x: number, y = 0) => { const values = new Float32Array(512); values[0] = x; values[1] = y; return packVector(normalizeVector(values)); };
+  await import('./clip.worker');
+  await worker.onmessage({ data: { kind: 'cache', requestId: 1, images: [{ id: 'a', clip: vector(1) }, { id: 'b', clip: vector(0, 1) }, { id: 'shared', clip: vector(1, 1) }] } });
+  await worker.onmessage({ data: { kind: 'folder-order', requestId: 2, candidates: ['a', 'missing', 'shared', 'b'], references: ['a', 'b'] } });
+  expect(runtime.post).toHaveBeenCalledWith({ requestId: 2, result: ['shared', 'a', 'b'] });
+  expect(runtime.infer).not.toHaveBeenCalled(); expect(runtime.textLoad).not.toHaveBeenCalled();
+});
 it('releases input tensors even when inference fails before producing output', async () => {
   runtime.infer.mockRejectedValue(new Error('Inference failed'));
   await run();
@@ -29,7 +40,7 @@ it('releases both input and output tensors after saving a successful embedding',
   expect(runtime.post).toHaveBeenCalledWith(expect.objectContaining({ requestId: 1, result: expect.objectContaining({ vector: expect.any(String) }) }));
 });
 
-it('preloads the matching text model on initialization, and reuses query embeddings', async () => {
+it('preloads the matching text model on initialization, and reuses folder-label embeddings', async () => {
   const worker = { postMessage: runtime.post, onmessage: undefined as unknown as (event: { data: object }) => Promise<void> };
   vi.stubGlobal('self', worker); vi.stubGlobal('navigator', {});
   const { CLIP_MODEL, CLIP_REVISION, packVector } = await import('./contentSimilarity');
@@ -40,9 +51,9 @@ it('preloads the matching text model on initialization, and reuses query embeddi
   expect(runtime.textLoad).toHaveBeenCalledWith(CLIP_MODEL, expect.objectContaining({ revision: CLIP_REVISION, dtype: 'q8', device: 'wasm' }));
   expect(runtime.textInfer).not.toHaveBeenCalled();
   await worker.onmessage({ data: { kind: 'cache', requestId: 2, images: [{ id: 'one', clip: packVector(vector) }] } });
-  for (const requestId of [3, 4]) await worker.onmessage({ data: { kind: 'search', requestId, candidates: ['one'], query: 'handshakes', limit: 3 } });
+  for (const requestId of [3, 4]) await worker.onmessage({ data: { kind: 'labels', requestId, references: ['one'], labels: ['Handshakes'], limit: 3 } });
   expect(runtime.textInfer).toHaveBeenCalledOnce();
-  expect(runtime.post).toHaveBeenCalledWith({ requestId: 4, result: [{ id: 'one', referenceId: '', distance: 0 }] });
+  expect(runtime.post).toHaveBeenCalledWith({ requestId: 4, result: [{ label: 'Handshakes', score: 1 }] });
   expect(runtime.inputDispose).toHaveBeenCalledOnce(); expect(runtime.outputDispose).toHaveBeenCalledOnce();
 });
 

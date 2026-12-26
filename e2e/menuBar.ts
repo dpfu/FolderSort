@@ -33,7 +33,6 @@ export async function openWorkspaceExport(page: Page) {
   if (await direct.isVisible()) { if (!await direct.evaluate(element => (element as HTMLDetailsElement).open)) await direct.locator('summary').click(); }
   else await openBoardActions(page, 'Export project');
 }
-export async function openBoardTools(page: Page) { await openBoardActions(page, 'Find similar to board'); }
 export async function zoomBoard(page: Page, direction: 'in' | 'out') {
   const zoom = page.locator('.workspace-zoom-menu');
   if (await zoom.isVisible()) {
@@ -142,4 +141,13 @@ export async function acceptRandomPreview(page: Page) {
   await expect(preview).toBeVisible();
   await preview.getByRole('button', { name: /^Add \d+$/ }).click();
   await expect(preview).toHaveCount(0);
+}
+
+/** Save is independent of the Export menus, including on narrow screens. */
+export async function saveProject(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.project-screen__entry, .workspace-actions').first()).toBeVisible();
+  const button = page.getByRole('button', { name: 'Save project', exact: true });
+  if (!await button.isVisible()) await openBoardActions(page);
+  await button.click();
 }

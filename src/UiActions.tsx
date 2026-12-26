@@ -1,11 +1,12 @@
 import * as React from 'react';
-import { ArrowLeft, CheckCheck, CircleHelp, Download, Eraser, Eye, FolderInput, FolderPlus, GalleryVerticalEnd, ImageMinus, Minus, MoreHorizontal, Plus, Scan, SlidersHorizontal, SquareDashedMousePointer, Undo2, X } from 'lucide-react';
+import { ArrowLeft, CheckCheck, CircleHelp, Columns3, Download, Eraser, Eye, FolderInput, FolderPlus, GalleryVerticalEnd, ImageMinus, LayoutGrid, Minus, MoreHorizontal, PanelsTopLeft, Plus, Rows3, Save, Scan, SlidersHorizontal, SquareDashedMousePointer, Undo2, X } from 'lucide-react';
 
 export const actionIcons = {
   back: ArrowLeft, select: SquareDashedMousePointer, selected: CheckCheck,
   createStash: FolderPlus, moveToStash: FolderInput, removeImage: ImageMinus,
-  inspect: Eye, add: Plus, export: Download, clearBoard: Eraser, undo: Undo2,
+  inspect: Eye, add: Plus, save: Save, export: Download, clearBoard: Eraser, undo: Undo2,
   explore: GalleryVerticalEnd, help: CircleHelp, more: MoreHorizontal, close: X, zoomOut: Minus, pileOptions: SlidersHorizontal, fit: Scan,
+  arrange: LayoutGrid, arrangeRow: Columns3, arrangeColumn: Rows3, arrangeCollage: PanelsTopLeft,
 };
 export type ActionIcon = keyof typeof actionIcons;
 

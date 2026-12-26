@@ -13,6 +13,7 @@ import MenuBar from './MenuBar';
 import ProjectScreen from './ProjectScreen';
 import { effectiveBrowserWidth, readImageBrowserView } from './imageBrowserView';
 import ProjectSettings from './ProjectSettings';
+import { PreviewChecks } from './PreviewChecks';
 import { ContentIndexProvider } from './ContentIndex';
 import { ActionButton } from './UiActions';
 import './project-shell.css';
@@ -26,6 +27,9 @@ import {
 } from './libraryStore';
 import { proposedSourceCategories, sourceCategoryForPath } from './folderCategories';
 import { readBoardPreferences } from './categoryBoard';
+import { readStashView } from './stashView';
+import { readIntakeView } from './imageIntakeLayout';
+import { reviewFolderPosition } from './reviewFolderPosition';
 import SortingWorkspace from './SortingWorkspace';
 import FolderMoveDialog from './FolderMoveDialog';
 
@@ -66,13 +70,13 @@ export default function LibraryApp() {
     return found;
   };
   const boardActions = useBoardActions({ projectId: activeId, images, setImages, onRefresh: refresh,
-    onError: setError, onMessage: setMessage, onSaving: setBoardSaves,
+    onError: setError, onSaved: () => setError(''), onMessage: setMessage, onSaving: setBoardSaves,
     remember: history.remember, invalidateFrom: history.invalidateFrom });
 
   const { run, undoRecent, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
     library, operations, history, boardSaves, setSelected, refresh, setError, setMessage });
 
-  const { pendingImport, setPendingImport, ingest, beginImport, drop, importZip, importFolder, exportSorted, exportBackup } = useProjectTransfers({
+  const { cancelDiscovery, pendingImport, setPendingImport, ingest, beginImport, drop, importZip, importFolder, exportSorted, exportBackup } = useProjectTransfers({
     library, session, run, operations, refresh, setError, setMessage });
 
   const openView = () => {
@@ -103,14 +107,30 @@ export default function LibraryApp() {
     return () => window.cancelAnimationFrame(frame);
   }, [view]);
 
-  const createAndAssign = (image: LibraryImage, name: string) => createStash([image.id], reviewContext?.parentId || null, name);
+  const createAndAssign = (image: LibraryImage, name: string) => {
+    const parentId = reviewContext?.parentId || null;
+    const board = document.querySelector<HTMLElement>('[data-testid="board-root"]');
+    const canvas = board?.querySelector<HTMLElement>('[data-testid="board-canvas"]');
+    const pane = board?.closest<HTMLElement>('.sorting-workspace__board');
+    const scale = canvas ? new DOMMatrix(getComputedStyle(canvas).transform).a : 1;
+    const viewport = readIntakeView(board, pane || board, scale, parentId === null ? 96 : 0);
+    const camera = readStashView(image.projectId).cameras[parentId || 'root'];
+    const point = reviewFolderPosition(image, parentId, viewport, camera);
+    // The viewer follows the board's creation path without triggering the
+    // one-time legacy-folder fit or moving the researcher's camera.
+    try { localStorage.setItem(`folder-sort-board-appearance:${image.projectId}`, '2'); } catch { /* Placement still works in memory. */ }
+    return createStash([image.id], parentId, name, point);
+  };
 
-  const create = async (name: string) => run('Creating project…', async () => {
-    const project = await createProject(name || 'Untitled project');
-    resetViews(); setSelected(undefined); setPendingImport(null);
-    selectProject(project.id); await refresh(project.id);
-    setMessage('Project created.');
-  });
+  const create = async (name: string) => {
+    cancelDiscovery();
+    return run('Creating project…', async () => {
+      const project = await createProject(name || 'Untitled project');
+      resetViews(); setSelected(undefined); setPendingImport(null);
+      selectProject(project.id); await refresh(project.id);
+      setMessage('Project created.');
+    });
+  };
 
   const renameActiveProject = () => {
     if (!active) return;
@@ -128,7 +148,7 @@ export default function LibraryApp() {
   const viewerImages = reviewContext ? reviewContext.ids.flatMap(id => imageById.get(id) ? [imageById.get(id)!] : []) : images;
   const viewerIndex = selected ? viewerImages.findIndex(image => image.id === selected.id) : -1;
   const undoView: UndoView | undefined = undoAction ? { ...undoAction, busy: busy || boardSaves > 0, onUndo: () => void undoRecent() } : undefined;
-  const viewer = selected ? <ImageViewer key={selected.projectId} image={selected} images={images} index={viewerIndex} total={viewerImages.length} onMove={direction => { const image = viewerImages[viewerIndex + direction]; if (image) setSelected(image); }} categories={categories} busy={busy || boardSaves > 0} undo={undoView} onRememberAction={history.remember} onAssign={(categoryId) => saveAssignments([{ id: selected.id, categoryId }])} onCreateAndAssign={(name) => createAndAssign(selected, name)} onClose={() => setSelected(undefined)} onRemove={() => {
+  const viewer = selected ? <ImageViewer key={`review:${selected.projectId}`} image={selected} images={images} index={viewerIndex} total={viewerImages.length} onMove={direction => { const image = viewerImages[viewerIndex + direction]; if (image) setSelected(image); }} categories={categories} busy={busy || boardSaves > 0} undo={undoView} onRememberAction={history.remember} onAssign={(categoryId) => saveAssignments([{ id: selected.id, categoryId }])} onCreateAndAssign={(name) => createAndAssign(selected, name)} onClose={() => setSelected(undefined)} onRemove={() => {
     void run('Deleting image from project…', async () => {
       const snapshot = await removeImageWithUndo(selected.id);
       if (!snapshot) return;
@@ -148,7 +168,9 @@ export default function LibraryApp() {
   const movingFolder = categories.find(folder => folder.id === movingFolderId);
   const folderMoveDialog = movingFolder && <FolderMoveDialog key={movingFolder.id} folder={movingFolder} categories={categories} busy={busy || boardSaves > 0}
     onChoose={id => moveFolder(movingFolder.id, id)} onClose={() => setMovingFolderId(null)} />;
-  const projectSession = (children: React.ReactNode) => <ContentIndexProvider key={activeId || 'empty'} images={scopedIndexImages} enabled={!!active && projectClipEnabled(active)}>{children}</ContentIndexProvider>;
+  const projectSession = (children: React.ReactNode) => <ContentIndexProvider key={activeId || 'empty'} images={scopedIndexImages} enabled={!!active && projectClipEnabled(active)}>
+    <PreviewChecks images={scopedIndexImages}>{children}</PreviewChecks>
+  </ContentIndexProvider>;
 
   if (active && view !== 'library') return projectSession(<>
     <SortingWorkspace key={active.id} projectId={active.id} projectName={active.name} clipEnabled={projectClipEnabled(active)} onSettings={() => setSettingsOpen(true)} images={images} categories={categories} busy={busy} saving={boardSaves > 0} thumbnailCache={thumbnails} progress={progress} message={message} error={error} canExportFolder={canExportFolder}
@@ -176,7 +198,7 @@ export default function LibraryApp() {
     <MenuBar light label="Project menu bar" leading={<div className="library-brand" title="Folder Sort"><FolderOpen aria-hidden="true" /></div>}
       context={<select aria-label="Project" value={activeId || ''} disabled={busy || boardSaves > 0 || !projects.length} onChange={(event) => {
             const id = event.target.value;
-            selectProject(id); setSelected(undefined); resetViews(); setPendingImport(null); setError(''); setMessage('');
+            cancelDiscovery(); selectProject(id); setSelected(undefined); resetViews(); setPendingImport(null); setError(''); setMessage('');
             void setActiveProjectId(id).catch((cause) => setError(String(cause)));
           }}>
             {!projects.length ? <option value="">No projects yet</option> : null}
@@ -201,7 +223,7 @@ export default function LibraryApp() {
 
     <input ref={fileInput} className="library-hidden-input" type="file" accept="image/*" multiple onChange={(event) => { beginImport([...event.target.files || []].map((file) => ({ file, path: file.name }))); event.target.value = ''; }} />
     <input ref={folderInput} className="library-hidden-input" type="file" multiple onChange={(event) => { beginImport([...event.target.files || []].map((file) => ({ file, path: file.webkitRelativePath || file.name }))); event.target.value = ''; }} />
-    <input ref={importZipInput} className="library-hidden-input" type="file" accept=".zip,application/zip" onChange={(event) => { void importZip(event.target.files?.[0]); event.target.value = ''; }} />
+    <input ref={importZipInput} data-testid="project-file-input" className="library-hidden-input" type="file" accept=".sortboard,.zip,application/zip,application/x-sortboard" onChange={(event) => { void importZip(event.target.files?.[0]); event.target.value = ''; }} />
     <input ref={importFolderInput} className="library-hidden-input" type="file" multiple onChange={(event) => { void importFolder([...event.target.files || []]); event.target.value = ''; }} />
     {pendingImport ? <Modal className="library-import-overlay" label="Choose starting folders" onClose={() => setPendingImport(null)}>
       <div className="library-import-dialog"><div className="library-import-dialog__icon"><FolderInput size={26} /></div><h2>Import subfolders</h2>

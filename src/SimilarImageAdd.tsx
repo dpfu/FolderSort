@@ -18,7 +18,6 @@ import { consumePreview, emptyPreviewBatch, previewLocation, previewMoves, recon
 import './board-suggestions.css';
 
 export type SimilarityMethod = 'clip' | 'color';
-type PreviewMethod = SimilarityMethod | 'text';
 type Point = { x: number; y: number };
 type Draft = { batch: PreviewBatch<SimilarMatch>; cohort?: string; origin?: Point; movement?: { pointerId: number; point: Point; origin: Point } };
 const emptyDraft = (): Draft => ({ batch: emptyPreviewBatch() });
@@ -33,7 +32,6 @@ type Props = PreviewPlacementActions & {
   board: React.RefObject<HTMLDivElement>; pane: React.RefObject<HTMLDivElement>;
   positions: ReadonlyMap<string, Point>; groups: BoardBounds[]; zoom: number;
   portal: HTMLElement | null; onPreview: (method: SimilarityMethod, count: number) => Promise<SimilarMatch[]>;
-  onSearch: (query: string, count: number) => Promise<SimilarMatch[]>;
   onAdd: (matches: SimilarMatch[], moves: BoardMove[]) => Promise<BoardEdit>;
   onMethod: (method: SimilarityMethod) => void; onThumbnails: (ids: string[]) => void;
   onPlace: PreviewPlace; onHover: (point: Point | null) => void;
@@ -51,10 +49,7 @@ export default function SimilarImageAdd(props: Props) {
   const matches = state.data.batch.slots.flatMap(slot => slot.item ? [slot.item] : []), moves = previewMoves(state.data.batch), notice = state.notice;
   const owned = React.useRef(new Map<string, string>());
   const count = Math.min(12, props.count);
-  const [choice, setChoice] = React.useState<PreviewMethod>(method);
-  const [query, setQuery] = React.useState('');
-  const queryRef = React.useRef(''), searchInput = React.useRef<HTMLInputElement>(null);
-  const searchTimer = React.useRef<ReturnType<typeof setTimeout>>();
+  const [choice, setChoice] = React.useState<SimilarityMethod>(method);
   const [draftAnnouncement, setDraftAnnouncement] = React.useState('');
   const draggingDraft = !!state.data.movement;
   const dockOffset = React.useRef<Point>({ x: 0, y: 0 });
@@ -71,30 +66,25 @@ export default function SimilarImageAdd(props: Props) {
   const retainedIds = new Set(previewMoves(state.data.batch, true).map(move => move.id));
   const retainedMatches = visibleMatches.filter(match => retainedIds.has(match.id)), retainedMoves = visibleMoves.filter(move => retainedIds.has(move.id));
   const batchKey = `${scopeId || 'root'}:${props.referenceId}`;
-  const choiceCopy = choice === 'text' ? { method: 'Text search', explanation: 'Finds images matching your words using CLIP text and image embeddings.' } : similarityCopy[choice];
+  const choiceCopy = similarityCopy[choice];
 
   React.useLayoutEffect(() => { setCanvasHost(board.current?.querySelector<HTMLElement>('[data-testid="board-canvas"]') || null); }, [board]);
-  React.useEffect(() => () => { clearTimeout(searchTimer.current); latest.current.onThumbnails([]); }, []);
+  React.useEffect(() => () => { latest.current.onThumbnails([]); }, []);
   const close = useStableCallback((restoreFocus = false) => {
     if (!session.close(emptyDraft())) return;
-    clearTimeout(searchTimer.current); latest.current.onThumbnails([]);
+    latest.current.onThumbnails([]);
     if (restoreFocus) requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
   });
-  const load = useStableCallback(async (next: PreviewMethod, amount: number) => {
-    clearTimeout(searchTimer.current);
-    if ((next === 'clip' || next === 'text') && !latest.current.clipEnabled) return;
+  const load = useStableCallback(async (next: SimilarityMethod, amount: number) => {
+    if (next === 'clip' && !latest.current.clipEnabled) return;
     const task = session.load(); if (!task) return;
     setChoice(next); setDraftAnnouncement('');
-    const text = queryRef.current.trim();
-    if (next === 'text' && !text) {
-      session.resolve(task, { ...session.current.data, batch: emptyPreviewBatch(), cohort: undefined }); latest.current.onThumbnails([]); return;
-    }
-    const cacheKey = next === 'text' ? `text:${text}` : next;
+    const cacheKey = next;
     try {
       let pending = cache.current.get(cacheKey);
       // Freeze the cohort: quantity changes retain images and their slots.
       if (!pending) {
-        pending = next === 'text' ? latest.current.onSearch(text, 24) : latest.current.onPreview(next, 24);
+        pending = latest.current.onPreview(next, 24);
         cache.current.set(cacheKey, pending);
         if (cache.current.size > 24) cache.current.delete(cache.current.keys().next().value!);
       }
@@ -167,10 +157,10 @@ export default function SimilarImageAdd(props: Props) {
     if (session.open && matches.length) return;
     cache.current.clear();
     // Finished indexing must not replace an already visible, accepted-in-place draft.
-    if (session.open && (choice === 'clip' || choice === 'text') && !matches.length && !loading) void load(choice, count);
+    if (session.open && choice === 'clip' && !matches.length && !loading) void load(choice, count);
   }, [contentRevision]);
   React.useEffect(() => { if (session.open && method !== choice) void load(method, count); }, [method]);
-  React.useEffect(() => { if (!clipEnabled && session.open && (choice === 'clip' || choice === 'text')) void load('color', count); }, [clipEnabled]);
+  React.useEffect(() => { if (!clipEnabled && session.open && choice === 'clip') void load('color', count); }, [clipEnabled]);
   React.useEffect(() => { if (session.open && !session.accepting) close(); }, [layoutKey]);
   React.useEffect(() => {
     if (!open) return;
@@ -268,22 +258,12 @@ export default function SimilarImageAdd(props: Props) {
           }}><GripVertical size={15} aria-hidden="true" /></button>
         <select aria-label="Suggestion method" value={choice} disabled={disabled || adding} title={choiceCopy.explanation}
           onChange={event => {
-            const next = event.currentTarget.value as PreviewMethod;
-            if (next !== 'text') latest.current.onMethod(next);
+            const next = event.currentTarget.value as SimilarityMethod;
+            latest.current.onMethod(next);
             void load(next, count);
-            if (next === 'text') requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }));
           }}>
-          {clipEnabled && <><option value="clip">Subject</option><option value="text">Text search</option></>}<option value="color">Color</option>
+          {clipEnabled && <option value="clip">Subject</option>}<option value="color">Color</option>
         </select>
-        {choice === 'text' && <input ref={searchInput} type="search" aria-label="Search images by subject" placeholder="e.g. handshakes" value={query} maxLength={300} disabled={disabled || adding}
-          onChange={event => {
-            const value = event.currentTarget.value; queryRef.current = value; setQuery(value);
-            const task = session.load({ ...session.current.data, batch: emptyPreviewBatch(), cohort: undefined, movement: undefined });
-            latest.current.onThumbnails([]); clearTimeout(searchTimer.current);
-            if (task && !value.trim()) session.resolve(task, session.current.data);
-            searchTimer.current = setTimeout(() => { if (session.open) void load('text', count); }, 350);
-          }}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!event.nativeEvent.isComposing) void load('text', count); } }} />}
         <select aria-label="Number of suggestions" value={count} title="Number of suggestions" disabled={disabled || adding}
           onChange={event => { const amount = Number(event.currentTarget.value); props.onCount(amount); void load(choice, amount); }}>
           {Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
@@ -295,7 +275,6 @@ export default function SimilarImageAdd(props: Props) {
       </div>
       {!!draftAnnouncement && !loading && !notice && <span className="sorting-workspace__visually-hidden" role="status">{draftAnnouncement}</span>}
       {!loading && !notice && !draftAnnouncement && <span className="sorting-workspace__visually-hidden" role="status">{retainedMoves.length} of {visibleMoves.length} images included.</span>}
-      {choice === 'text' && !query.trim() && <p className="board-suggestions__notice">Describe images to preview. Searches the waiting images.</p>}
       {(loading || notice) && <p role="status" className="board-suggestions__notice">{loading ? 'Finding images…' : notice}
         {!loading && <button type="button" disabled={disabled} onClick={() => { cache.current.clear(); void load(choice, count); }}>Try again</button>}
       </p>}

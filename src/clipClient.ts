@@ -70,7 +70,7 @@ export class ClipClient {
     }
   }
   async order(ids: string[]) { return await this.request({ kind: 'order', ids }) as string[]; }
+  async folderOrder(candidates: string[], references: string[]) { return await this.request({ kind: 'folder-order', candidates, references }) as string[]; }
   async similar(candidates: string[], references: string[], limit: number) { return await this.request({ kind: 'similar', candidates, references, limit }) as ContentMatch[]; }
-  async search(candidates: string[], query: string, limit: number) { return await this.request({ kind: 'search', candidates, query: query.trim().slice(0, 300), limit }) as ContentMatch[]; }
   async labels(references: string[], labels: string[], limit: number) { return await this.request({ kind: 'labels', references, labels, limit }) as LabelMatch[]; }
 }

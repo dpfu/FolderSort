@@ -1,3 +1,4 @@
+import { PreviewIssues } from './PreviewChecks';
 import * as React from 'react';
 import { ArrowRight, Image as ImageIcon, Minus, Plus, X } from 'lucide-react';
 import { motion, useIsPresent, useReducedMotion } from 'framer-motion';
@@ -51,5 +52,6 @@ export default function BoardStarter({ count, available, previewIds, thumbnails,
         Add {amount} {amount === 1 ? 'image' : 'images'}<ArrowRight size={17} />
       </button>
     </form>
+    <PreviewIssues compact />
   </motion.div>;
 }

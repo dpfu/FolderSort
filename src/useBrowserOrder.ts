@@ -1,7 +1,8 @@
 import * as React from 'react';
 import type { PileOrder } from './imageAnalysis';
+import { onWorkspaceCapture } from './projectWorkspaceEvents';
 
-const orders: PileOrder[] = ['random', 'similarity', 'semantic', 'modified', 'bytes', 'resolution', 'aspect', 'name'];
+const orders: PileOrder[] = ['random', 'similarity', 'semantic', 'folder', 'modified', 'bytes', 'resolution', 'aspect', 'name'];
 const key = (projectId: string) => `folder-sort-browser-order:${projectId}`;
 
 export function shuffled<T>(items: T[]): T[] {
@@ -13,9 +14,9 @@ export function shuffled<T>(items: T[]): T[] {
   return copy;
 }
 
-function readOrder(projectId: string) {
+export function readBrowserOrder(projectId: string, read: (key: string) => string | null = key => localStorage.getItem(key)) {
   try {
-    const saved = JSON.parse(localStorage.getItem(key(projectId)) || 'null');
+    const saved = JSON.parse(read(key(projectId)) || 'null');
     return {
       order: orders.includes(saved?.order) ? saved.order as PileOrder : 'random' as PileOrder,
       reversed: saved?.reversed === true,
@@ -26,10 +27,12 @@ function readOrder(projectId: string) {
 
 /** Retain the random sequence as well as the chosen ordering between workspace mounts. */
 export function useBrowserOrder(projectId: string, imageIds: string[]) {
-  const [saved] = React.useState(() => readOrder(projectId));
+  const [saved] = React.useState(() => readBrowserOrder(projectId));
   const [order, setOrder] = React.useState(saved.order);
   const [reversed, setReversed] = React.useState(saved.reversed);
   const [ids, setIds] = React.useState(() => reconcile(saved.ids, imageIds));
+  const latest = React.useRef({ order, reversed, ids }); latest.current = { order, reversed, ids };
+  React.useEffect(() => onWorkspaceCapture(projectId, 'order', () => latest.current), [projectId]);
   const imageKey = React.useMemo(() => imageIds.join(','), [imageIds]);
   React.useEffect(() => { setIds(current => reconcile(current, imageIds)); }, [imageKey]);
   React.useEffect(() => {

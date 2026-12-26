@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
 import { boardExportGeometry, fittedBoardImage, type BoardSnapshot } from './boardExport';
 import type { CardData } from './types';

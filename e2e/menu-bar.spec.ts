@@ -67,7 +67,7 @@ for (const width of [1440, 1024]) {
     await page.getByRole('button', { name: 'Fit board', exact: true }).click();
     await expect(page.locator('.workspace-zoom-menu')).not.toHaveAttribute('open', '');
     await openWorkspaceExport(page); const downloading = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export sorted ZIP', exact: true }).click();
+    await page.getByRole('button', { name: 'Export images (ZIP)', exact: true }).click();
     const archive = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
     expect(archive.file('First/photo-3.png')).toBeTruthy(); expect(archive.file('First/photo-4.png')).toBeTruthy();
     expect(Object.keys(archive.files).some(path => path.endsWith('.csv'))).toBe(true);

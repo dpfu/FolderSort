@@ -22,12 +22,14 @@ function ownsSpace(target: EventTarget | null) {
 export function useBoardPan({
   enabled,
   setup,
+  selecting = false,
   boardRef,
   onPanEnd, onPanMove,
   onBlankClick,
 }: {
   enabled: boolean;
   setup: boolean;
+  selecting?: boolean;
   boardRef: React.RefObject<HTMLDivElement>;
   onPanEnd: () => void; onPanMove?: () => void;
   onBlankClick?: () => void;
@@ -61,11 +63,14 @@ export function useBoardPan({
       finish(true);
     };
     const keyDown = (event: KeyboardEvent) => {
+      // macOS/browser commands can swallow Space's keyup. Escape and a new
+      // modifier command release hand mode without requiring a page reload.
+      if (event.key === 'Escape' || event.metaKey || event.ctrlKey || event.altKey) { reset(); return; }
       if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey || !ownsSpace(event.target)) return;
       if (event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
-      if (otherPointer.current !== null) return;
+      if (event.repeat || otherPointer.current !== null) return;
       space.current = true;
       setHandMode(true);
     };
@@ -111,7 +116,7 @@ export function useBoardPan({
         suppressClick.current = false;
         const target = event.target as Element;
         const blank = target.hasAttribute('data-board-background');
-        const shouldPan = event.button === 1 || (event.button === 0 && (space.current || (blank && !(setup && event.shiftKey))));
+        const shouldPan = event.button === 1 || (event.button === 0 && (space.current || (blank && !selecting && !(setup && event.shiftKey))));
         if (!shouldPan) {
           otherPointer.current = event.pointerId;
           return;
