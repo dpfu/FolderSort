@@ -6,7 +6,7 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.4.0 (local candidate)** adds three ways to start sorting and lets you request matches from several examples. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.4.0** adds three ways to start sorting and lets you request matches from several examples. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
 
 ## Start or continue sorting
 

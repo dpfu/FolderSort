@@ -26,7 +26,7 @@ This version limits mixed selections to layout on one board. Moving a mixed sele
 
 ## 0.4.0 / Different ways to start and continue sorting
 
-**Direction.** Folder Sort is a spatial workspace. Researchers decide which examples matter, where images belong and when to ask for computational help. The full manual workflow must work with model assistance off.
+**Released 26 December 2026.** Folder Sort is a spatial workspace. Researchers decide which examples matter, where images belong and when to ask for computational help. The full manual workflow must work with model assistance off.
 
 - Offer three actions on first entering an empty Staging board with waiting images. **Random sample** previews a chosen number of waiting images. **Choose an image** lets someone deliberately pick a starting example. **Browse all** opens the collection for inspection without placing anything. Allow dismissal. Resume existing projects directly where the researcher left off.
 - Keep the same actions available from **Add images** on Staging throughout the project. Preserve board positions and browser filters. Show the eligible count for sampling and distinguish images already placed from those still waiting. Browsing alone never changes assignments.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 / Unreleased
+## 0.4.0 / 26 December 2026
 
 - Start from a random sample, pick an example or browse the whole collection. Use **Add images** on Staging to switch later. The first random batch now opens a preview before adding.
 - Ask for similar images using one or several selected examples on the same board. Each candidate is compared with its closest selected example.
