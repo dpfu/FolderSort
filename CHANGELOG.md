@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 / Unreleased
+## 0.3.0 / 26 December 2026
 
 - Select images and folder tiles together using Shift-click, a selection box or taps in Select mode. Selected folders have a check mark and outline. Choose Done to finish tapping and keep the selection.
 - Drag a selected image or folder header to move the group on one board. Spacing stays fixed at the board edges. Dropping the group over another folder keeps the existing hierarchy and assignments.
