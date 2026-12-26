@@ -19,8 +19,13 @@ test('restored model interruption keeps sorting available and retries only on re
   await starter.getByRole('button', { name: 'Add 3 images', exact: true }).click();
   await expect(page.locator('.sorting-workspace__board .card')).toHaveCount(3);
   await expect(page.locator('.sorting-workspace__save-state')).toHaveText('Saved');
-  const geometry = () => page.locator('.sorting-workspace__board .card').evaluateAll(cards => cards.map(card => ({ id: card.getAttribute('data-image-id'), left: (card as HTMLElement).style.left, top: (card as HTMLElement).style.top })));
+  const geometry = () => page.locator('.sorting-workspace__board .card').evaluateAll(cards => cards.map(card => {
+    const { x, y } = card.getBoundingClientRect();
+    return { id: card.getAttribute('data-testid')!, x, y };
+  }).sort((a, b) => a.id.localeCompare(b.id)));
   const before = await geometry();
+  expect(new Set(before.map(card => card.id)).size).toBe(3);
+  expect(new Set(before.map(card => [card.x, card.y].join(','))).size).toBe(3);
   expect(await page.evaluate(() => (window as any).clipCounts.models)).toBe(0);
   await backToProject(page);
   const status = page.getByRole('region', { name: 'CLIP indexing' });
@@ -33,5 +38,5 @@ test('restored model interruption keeps sorting available and retries only on re
   expect(await page.evaluate(() => (window as any).clipCounts)).toMatchObject({ models: 1, embeds: 0 });
   await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click();
   await expect(page.locator('.sorting-workspace__board .card')).toHaveCount(3);
-  expect(await geometry()).toEqual(before);
+  await expect.poll(geometry).toEqual(before);
 });

@@ -1,11 +1,8 @@
 import pkg from '../package.json' with { type: 'json' };
 import { test as storageTest } from './persistentFixtures';
-import { saveProject } from './menuBar';
-import { acceptSuggestionPreview } from './menuBar';
-import { showImageBrowser } from './menuBar';
+import { saveProject, acceptSuggestionPreview, showImageBrowser, addAllUnsortedToBoard, openBoardActions, openWorkspaceExport, zoomBoard, fitBoard, createBoardStash, backToProject, openProjectActions, openProjectStashes, openBrowserFilters, moveReviewedImage, openProjectImage, closeProjectImage, browserSelectAll } from './menuBar';
 import { mockClipInference } from './clipFixtures';
-import { addAllUnsortedToBoard, openBoardActions, openWorkspaceExport, zoomBoard, fitBoard, createBoardStash, backToProject, openProjectActions, openProjectStashes, openBrowserFilters, browserOptions, moveReviewedImage, openProjectImage, closeProjectImage, hideBrowserFilters, browserImageSize, browserSelectAll } from './menuBar';
-import { addBrowserImages, choosePileOrder, openPileOptions } from './pileDock';
+import { addBrowserImages, choosePileOrder } from './pileDock';
 import type { Page, Locator } from '@playwright/test';
 import { test, expect } from './fixtures';
 import fs from 'node:fs/promises';
@@ -140,7 +137,7 @@ async function savedImages(page: Page) {
       const request = indexedDB.open('sortboard-image-library-minimal', 2);
       request.onsuccess = () => resolve(request.result);
     });
-    const images = await new Promise<Array<{ id: string; path: string; categoryId: string | null; placement?: string; boardX?: number; boardY?: number; clip?: { model: string; vector: string }; fileModifiedAt?: number; visual?: { version: number; hash: string; width: number; height: number } }>>((resolve) => {
+    const images = await new Promise<Array<{ id: string; projectId: string; path: string; categoryId: string | null; placement?: string; boardX?: number; boardY?: number; clip?: { model: string; vector: string }; fileModifiedAt?: number; visual?: { version: number; hash: string; width: number; height: number } }>>((resolve) => {
       const request = db.transaction('images').objectStore('images').getAll();
       request.onsuccess = () => resolve(request.result);
     });
@@ -256,7 +253,7 @@ test('orders the pile with cached local perceptual hashes and preserves metadata
 
   await choosePileOrder(page, 'modified');
   await expect.poll(names).toEqual(['z-variant.png', 'y-other-variant.png', 'b-other.png', 'a-source.png']);
-  await openPileOptions(page); await page.getByRole('button', { name: 'Reverse image order' }).click();
+  await openBrowserFilters(page); await page.getByRole('button', { name: 'Reverse image order' }).click();
   await expect.poll(names).toEqual(['a-source.png', 'b-other.png', 'y-other-variant.png', 'z-variant.png']);
   await choosePileOrder(page, 'resolution');
   await expect.poll(names).toEqual(['y-other-variant.png', 'z-variant.png', 'a-source.png', 'b-other.png']);
@@ -302,7 +299,7 @@ test('can analyze and sort on mobile when worker decoding is unavailable', async
   await importSimilarityFixtures(page);
   await expect(page.getByRole('main', { name: 'Sorting workspace' })).toBeVisible();
   const order = page.locator('select[aria-label="Image browser order"]');
-  await openPileOptions(page);
+  await openBrowserFilters(page);
   await expect(order).toBeInViewport();
   await choosePileOrder(page, 'similarity');
   await expect.poll(async () => (await savedImages(page)).filter((image) => image.visual).length).toBe(4);
@@ -811,7 +808,7 @@ test('opens an existing version-one library after the category-store upgrade', a
   await expect(page.getByRole('region', { name: 'Image browser' }).locator('.card--sort')).toHaveCount(1);
 });
 
-test('repositions a folder image from the browser and restores the folder layout from ZIP', async ({ page }) => {
+storageTest('repositions a folder image from the browser and restores the folder layout from ZIP', async ({ page }) => {
   await page.goto('/');
   await page.locator('input[type=file][accept="image/*"]').setInputFiles(['one.png','two.png','three.png'].map(name => ({ name, mimeType:'image/png',buffer:tinyPng })));
   const board = page.getByRole('region',{name:'Sorting board area'}),pile=page.getByRole('region',{name:'Image browser'});
@@ -829,7 +826,25 @@ test('repositions a folder image from the browser and restores the folder layout
   expect(manifest.images.find((image:{path:string})=>image.path==='two.png')).toMatchObject({placement:'board',boardX:before.boardX,boardY:before.boardY,boardScope:null});
   await page.locator('input[data-testid="project-file-input"]').setInputFiles(await backup.path());await expect(page.getByRole('status').filter({hasText:'Project imported'})).toBeVisible();
   await page.getByRole('button',{name:'Open sorting workspace'}).click();await expect(board.getByRole('group',{name:'Card: two.png'})).toBeVisible();
-  expect((await savedImages(page)).find(image=>image.path==='two.png')).toMatchObject({placement:'board',boardX:before.boardX,boardY:before.boardY,boardScope:null});
+  const restored = await page.evaluate(async () => {
+    const open = indexedDB.open('sortboard-image-library-minimal', 2);
+    const db = await new Promise<IDBDatabase>(resolve => { open.onsuccess = () => resolve(open.result); });
+    const read = <T,>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const projectId = await read(db.transaction('meta').objectStore('meta').get('activeProjectId'));
+      const images = await read(db.transaction('images').objectStore('images').index('byProject').getAll(projectId));
+      const image = images.find(item => item.path === 'two.png');
+      const original = await read(db.transaction('assets').objectStore('assets').get(image.id));
+      return { image, bytes: Array.from(new Uint8Array(await original.arrayBuffer())) };
+    } finally { db.close(); }
+  });
+  expect(restored.image.projectId).not.toBe(before.projectId);
+  expect(restored.image.id).not.toBe(before.id);
+  expect(restored.image).toMatchObject({placement:'board',boardX:before.boardX,boardY:before.boardY,boardScope:null});
+  expect(restored.bytes).toEqual([...tinyPng]);
 });
 
 test('draws the selection outline around the displayed image in board and pile', async ({ page }) => {
@@ -1101,7 +1116,7 @@ test('selected-image plus previews exact matches on the board and accepts them w
   await byColor.selectOption('color');
   await expect(board.getByRole('img', { name: 'c-red-variant.png' })).toBeVisible();
   await expect(board.locator('.card--sort')).toHaveCount(1);
-  await page.screenshot({ path: '/tmp/foldersort-similar-preview.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-similar-preview.png') });
   await acceptSuggestionPreview(page, 'color');
   await expectInsideBoard(board.getByRole('group', { name: 'Card: c-red-variant.png' }));
   await expect(board.locator('.card--sort')).toHaveCount(4);
@@ -1145,7 +1160,7 @@ test('touch suggestions use automatic CLIP preparation and preview exact additio
     await expect(board.locator('.card--sort').first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { clipCounts: { models: number } }).clipCounts.models)).toBe(1);
     await expect(plus).toBeDisabled();
-    await page.screenshot({ path: '/tmp/foldersort-similar-mobile.png' });
+    await page.screenshot({ path: test.info().outputPath('foldersort-similar-mobile.png') });
   } finally { await context.close(); }
 });
 

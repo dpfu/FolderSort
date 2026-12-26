@@ -72,7 +72,7 @@ for (const width of [1440, 1024]) {
     expect(archive.file('First/photo-3.png')).toBeTruthy(); expect(archive.file('First/photo-4.png')).toBeTruthy();
     expect(Object.keys(archive.files).some(path => path.endsWith('.csv'))).toBe(true);
     const beforeReload = (await records(page)).images.map(image => ({ path: image.path, stash: image.categoryId }));
-    await page.screenshot({ path: `/tmp/foldersort-single-bar-${width}.png` });
+    await page.screenshot({ path: test.info().outputPath(`foldersort-single-bar-${width}.png`) });
     await page.reload();
     expect((await records(page)).images.map(image => ({ path: image.path, stash: image.categoryId }))).toEqual(beforeReload);
   });
@@ -119,7 +119,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     await undo.click(); expect((await records(page)).images).toEqual(before);
     await page.getByRole('button', { name: 'Collapse image browser' }).click();
     await expect(page.getByRole('button', { name: 'Show image browser' }).first()).toBeInViewport({ ratio: 1 });
-    await page.screenshot({ path: `/tmp/foldersort-menu-bar-${viewport.width}.png` });
+    await page.screenshot({ path: test.info().outputPath(`foldersort-menu-bar-${viewport.width}.png`) });
   });
 }
 

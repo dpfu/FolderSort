@@ -1,9 +1,8 @@
-import { acceptSuggestionPreview } from './menuBar';
+import { acceptSuggestionPreview, addAllUnsortedToBoard, backToProject, browserSelectAll, createBoardStash, fitBoard, openBrowserFilters, openWorkspaceExport, renameUntitledFolder } from './menuBar';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
-import { addAllUnsortedToBoard, backToProject, browserSelectAll, createBoardStash, fitBoard, openBrowserFilters, openWorkspaceExport } from './menuBar';
 
 const browser = (page: Page) => page.getByRole('region', { name: 'Image browser', exact: true });
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
@@ -70,15 +69,35 @@ test('compact folder suggestions use unsorted images and never take images from 
 });
 
 test('Locate on board reveals existing members without edits and browser-created stashes keep the camera steady', async ({ page }) => {
-  await seed(page, 30); const original = await records(page);
-  await select(page, [29]); await browser(page).getByRole('button', { name: 'Locate on board', exact: true }).click();
-  await expect(board(page).getByRole('group', { name: `Card: ${file(29)}`, exact: true })).toBeInViewport({ ratio: 1 });
-  expect(await records(page)).toEqual(original); await expect(page.getByRole('button', { name: 'Undo add images', exact: true })).toBeEnabled();
-  await select(page, [0, 1]); const before = await camera(page); await createBoardStash(page);
-  await page.getByRole('textbox', { name: 'Folder name', exact: true }).fill('Nearby'); await page.getByRole('textbox', { name: 'Folder name', exact: true }).press('Enter'); await idle(page);
-  const after = await camera(page); expect(Math.abs(before.x - after.x)).toBeLessThan(2); expect(Math.abs(before.y - after.y)).toBeLessThan(2);
+  await seed(page, 30);
+  const original = await records(page);
+  // Intake uses a shuffled browser. Locate a distant card and group the two closest to the origin.
+  const ordered = original.map((image, index) => ({ ...image, index }))
+    .sort((a, b) => a.boardY - b.boardY || a.boardX - b.boardX);
+  const target = ordered.at(-1)!;
+  await select(page, [target.index]);
+  await browser(page).getByRole('button', { name: 'Locate on board', exact: true }).click();
+  await expect(board(page).getByRole('group', { name: `Card: ${file(target.index)}`, exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await records(page)).toEqual(original);
+  await expect(page.getByRole('button', { name: 'Undo add images', exact: true })).toBeEnabled();
+  const grouped = ordered.slice(0, 2).map(item => item.index);
+  await select(page, grouped);
+  const before = await camera(page);
+  await page.getByRole('button', { name: 'Create folder with 2 images', exact: true }).click();
+  // Check placement before clicking the folder, since Playwright scrolls click targets into view.
+  await expect(board(page).locator('.stash-tile')).toBeInViewport({ ratio: 1 });
+  const after = await camera(page);
+  expect(Math.abs(before.x - after.x)).toBeLessThan(2);
+  expect(Math.abs(before.y - after.y)).toBeLessThan(2);
+  await renameUntitledFolder(page);
+  const input = page.getByRole('textbox', { name: 'Folder name', exact: true });
+  await input.fill('Nearby'); await input.press('Enter'); await idle(page);
   await expect(page.getByRole('region', { name: 'Folder Nearby', exact: true })).toBeInViewport({ ratio: 1 });
-  expect((await records(page)).slice(2)).toEqual(original.slice(2));
+  const renamed = await camera(page);
+  expect(Math.abs(before.x - renamed.x)).toBeLessThan(2);
+  expect(Math.abs(before.y - renamed.y)).toBeLessThan(2);
+  const untouched = (_image: unknown, index: number) => !grouped.includes(index);
+  expect((await records(page)).filter(untouched)).toEqual(original.filter(untouched));
 });
 
 test('Fit and folder cameras remain visually stable across navigation and reopening a tall desktop workspace', async ({ page }) => {

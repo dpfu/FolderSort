@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2 / Unreleased
+
+- Keep Undo in sync with completed folder edits and image deletions if the view fails to reload. A failed write still leaves the last Undo available. If a change was saved but the view could not refresh, reload before continuing.
+- Reject conflicting folder names during concurrent renames. Stop an import if its destination has disappeared. Undoing folder creation now leaves images moved elsewhere in place and reports the conflict. Continue to edit each project in one tab.
+- Keep the grabbed point on the image when WebKit shifts a thumbnail during focus.
+- Make **View image** follow the filtered image browser order. Escape dismisses the active move dialog without clearing the underlying selection.
+- Keep folder creation and project export reachable on small screens. Preserve readable labels in deep folders, respect reduced motion and improve hover contrast.
+- Remove obsolete workspace and library styles and redundant browser test helpers. Check rendered card positions, scrolling, virtualized images and the newly restored project in regression tests.
+- Browser storage, saved projects and exports retain their formats.
+
 ## 0.3.1 / 26 December 2026
 
 - Open one project folder at a time. Folder Sort rejects ambiguous selections and duplicate files before import and looks for originals only inside the chosen backup. If an earlier import mixed two backups, reopen the correct source separately.

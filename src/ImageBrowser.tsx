@@ -40,6 +40,7 @@ type Props = {
   randomBatch?: { previewing?: boolean; count: number; onCount: (count: number) => void; onAdd: (ids: string[], origin: DOMRect) => void };
   intakeHost?: HTMLElement | null;
   onFilterChange: () => void;
+  displayedIds: React.Ref<string[]>;
   onOpen: (image: LibraryImage, ids: string[]) => void;
   onDragStart: NonNullable<DraggableCardProps['onDragScreenStart']>;
   onDragMove: NonNullable<DraggableCardProps['onDragScreenMove']>;
@@ -78,8 +79,6 @@ export default function ImageBrowser(props: Props) {
   const importedIds = React.useMemo(() => new Set(props.importedImageIds), [props.importedImageIds]);
   const filtered = React.useMemo(() => filterBrowserImages(importedOnly ? props.images.filter(image => importedIds.has(image.id)) : props.images, props.categories, props.scopeId, filterView), [props.images, props.categories, props.scopeId, filterView, importedOnly, importedIds]);
   const waiting = React.useMemo(() => filtered.filter(image => image.categoryId === null && image.rootOnBoard === false).map(image => image.id), [filtered]);
-  const ids = React.useMemo(() => filtered.map(image => image.id), [filtered]);
-  const indexById = React.useMemo(() => new Map(ids.map((id, index) => [id, index])), [ids]);
   const unsorted = React.useMemo(() => props.images.filter(image => !image.categoryId).length, [props.images]);
   const directCount = React.useMemo(() => props.images.filter(image => image.categoryId === props.scopeId).length, [props.images, props.scopeId]);
   const unsortedInStash = view.filter === 'unsorted' && view.inFolder && props.scopeId !== null;
@@ -87,7 +86,6 @@ export default function ImageBrowser(props: Props) {
   const folderPath = categoryById.get(props.scopeId || '');
   const hasSubStashes = props.categories.some(stash => folderPath ? stash.name.startsWith(`${folderPath}/`) : !stash.name.includes('/'));
   const selected = React.useMemo(() => props.images.filter(image => props.selectedIds.has(image.id)), [props.images, props.selectedIds]);
-  const hiddenSelected = selected.filter(image => !indexById.has(image.id)).length;
   const addable = selected.filter(image => !props.onBoardIds.has(image.id));
   const addingUnsorted = props.scopeId === null && addable.length > 0 && addable.every(image => image.categoryId === null);
   const selectedOnBoard = selected.length > 0 && selected.every(image => props.onBoardIds.has(image.id));
@@ -99,10 +97,13 @@ export default function ImageBrowser(props: Props) {
     const offset = focusOffset % filtered.length;
     return [...filtered.slice(offset), ...filtered.slice(0, offset)];
   }, [filtered, view.focus, focusOffset]);
+  const ids = React.useMemo(() => sequence.map(image => image.id), [sequence]);
+  React.useImperativeHandle(props.displayedIds, () => ids, [ids]);
   const focused = sequence.slice(0, view.focus);
   const sequenceIndex = React.useMemo(() => new Map(sequence.map((image, index) => [image.id, index])), [sequence]);
+  const hiddenSelected = selected.filter(image => !sequenceIndex.has(image.id)).length;
   const selectImage = useStableCallback((id: string, options?: { toggle?: boolean; range?: boolean }) => {
-    const range = rangeSelection.pick(id, !!options?.range, sequence.map(image => image.id), props.selectedIds);
+    const range = rangeSelection.pick(id, !!options?.range, ids, props.selectedIds);
     if (range) props.onSelectAll(range);
     else props.onSelect(id, { toggle: options?.range ? false : options?.toggle });
   });
@@ -233,8 +234,8 @@ export default function ImageBrowser(props: Props) {
     if (!(event.target instanceof Element)) return;
     const card = event.target.closest<HTMLElement>('[data-testid^="browser-card-"]');
     if (card) {
-      const id = card.dataset.testid!.slice('browser-card-'.length), order = sequence.map(image => image.id);
-      if (props.onImageContext(event, id, 'browser', order) && !props.selectedIds.has(id)) rangeSelection.pick(id, false, order, props.selectedIds);
+      const id = card.dataset.testid!.slice('browser-card-'.length);
+      if (props.onImageContext(event, id, 'browser', ids) && !props.selectedIds.has(id)) rangeSelection.pick(id, false, ids, props.selectedIds);
       return;
     }
     if (event.target.closest('button, input, select, header')) return;

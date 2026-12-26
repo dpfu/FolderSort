@@ -1,9 +1,8 @@
-import { acceptSuggestionPreview } from './menuBar';
+import { acceptSuggestionPreview, showImageBrowser, addAllUnsortedToBoard, createBoardStash, fitBoard, navigateOverview, openBoardActions, openWorkspaceExport } from './menuBar';
 import type { Locator, Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
 import { test, expect } from './fixtures';
-import { showImageBrowser, addAllUnsortedToBoard, createBoardStash, fitBoard, navigateOverview, openBoardActions, openWorkspaceExport } from './menuBar';
 
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
 const browser = (page: Page) => page.getByRole('region', { name: 'Image browser', exact: true });
@@ -89,7 +88,7 @@ test('button and browser drag intake move into the open folder, undo membership,
   const zip = await JSZip.loadAsync(await fs.readFile((await (await downloading).path())!));
   expect(zip.file('Travel/photo-2.png')).toBeTruthy(); expect(zip.file('_Staging/photo-2.png')).toBeNull();
   expect(await zip.file('assignments.csv')!.async('string')).toContain('"photo-2.png","Travel","Travel/photo-2.png"');
-  await page.screenshot({ path: '/tmp/foldersort-folder-boards.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-folder-boards.png') });
 });
 
 test('nested boards contain direct members; dragging onto the parent breadcrumb moves them there and undo restores the child', async ({ page }) => {
@@ -166,8 +165,16 @@ test('a large root folder keeps every member while mounting only the visible ima
   await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click(); await idle(page);
   const data = await assertFolders(page); expect(data.images).toHaveLength(3000);
   expect(data.images.every(image => image.boardY < 100000)).toBe(true);
+  await showImageBrowser(page);
+  await browser(page).getByRole('combobox', { name: 'Image browser order' }).selectOption('name');
+  const mounted = browser(page).locator('.card');
+  await expect(browser(page).getByTestId('browser-card-large-0')).toBeVisible();
+  expect(await mounted.count()).toBeLessThan(60);
+  await browser(page).getByRole('region', { name: 'Browse project images' }).evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(browser(page).getByTestId('browser-card-large-2999')).toBeInViewport();
+  await expect(browser(page).getByTestId('browser-card-large-0')).toHaveCount(0);
+  expect(await mounted.count()).toBeLessThan(60);
   expect(await board(page).locator('.card').count()).toBeLessThan(120);
-  expect(await browser(page).locator('.card').count()).toBeLessThan(60);
 });
 
 test('a selected browser batch moves together and the Staging breadcrumb is a destination from a nested folder', async ({ page }) => {

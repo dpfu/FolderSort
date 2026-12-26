@@ -14,7 +14,7 @@ The application version comes from `package.json` and appears in Help on the pro
 2. **Saved files are portable copies.** Keep older imports working where practical. Validate before committing a restore. Unsupported or corrupt files must leave current projects intact. Reopening a file creates fresh local IDs.
 3. **Research outputs can evolve.** Document changed fields and their meaning in the README and changelog. Keep a single assignments CSV. Compare IDs only within the same local project.
 
-Number each format independently. In 0.3.1 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
+Number each format independently. In 0.3.2 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
 
 ## Prepare and verify locally
 
@@ -35,7 +35,7 @@ npx playwright test e2e/path-recovery.spec.ts e2e/transfer-integrity.spec.ts e2e
 Read the live manifest and confirm the full revision against the intended baseline. Replace the example below when Pages changes. Build with the production base path **after** the root-path browser tests.
 
 ```sh
-baseline=46c849a04c144efd98fb0194f559b4e85aa82f18
+baseline=631b31d58fe72b76bf4c97daf6e8d18ba4b9079f
 npm run build -- --base /FolderSort/
 npm run test:upgrade -- "$baseline"
 ```
@@ -44,7 +44,13 @@ The upgrade test downloads the published manifest and checks the revision, file 
 
 The old app imports two synthetic projects and moves a folder tile. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, image and folder positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
 
-For 0.3.1, verify the following with disposable profiles and synthetic originals.
+For 0.3.2, verify the following with disposable profiles and synthetic originals.
+
+- Simulate a read failure after a successful rename and after Undo. Check the persisted name and the history after each operation. Reject concurrent renames to the same path and an import into a deleted folder.
+- Select an image from a filtered browser, choose **View image** and advance. Confirm that the counter and next filename follow the filter. Press Escape inside a move dialog with a button focused.
+- Check **New folder** at 640 by 360 and the project **Export** menu at 460 pixels wide. Verify that controls remain reachable with touch.
+
+Retain the 0.3.1 recovery checks when changing storage or placement.
 
 - Select a parent containing two backups with identical relative image paths and different equal-size bytes. Expect a refusal and an unchanged active project. Open one directory separately and compare its original bytes.
 - Check that a nested `_unassigned` cannot move to Staging. Restore an older project with that top-level name and verify its hierarchy and original bytes after another save and import.

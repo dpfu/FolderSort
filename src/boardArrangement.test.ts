@@ -14,14 +14,18 @@ const box = (images: ArrangementImage[]) => {
   return { x: left + width / 2, y: top + height / 2, width, height };
 };
 const apply = (images: ArrangementImage[], mode: 'row' | 'column' | 'collage') => {
-  const moves = new Map(arrangeBoardImages(images, mode).map(move => [move.id, move]));
+  const result = arrangeBoardImages(images, mode);
+  expect(result.map(move => move.id).sort()).toEqual(images.map(image => image.id).sort());
+  const moves = new Map(result.map(move => [move.id, move]));
   return images.map(image => ({ ...image, ...moves.get(image.id) }));
 };
 const separated = (images: ArrangementImage[]) => {
   const rects = bounds(images);
   for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
     const a = rects[i], b = rects[j];
-    expect(a.x + a.w + ARRANGEMENT_GAP <= b.x || b.x + b.w + ARRANGEMENT_GAP <= a.x || a.y + a.h + ARRANGEMENT_GAP <= b.y || b.y + b.h + ARRANGEMENT_GAP <= a.y).toBe(true);
+    if (a.x + a.w + ARRANGEMENT_GAP <= b.x || b.x + b.w + ARRANGEMENT_GAP <= a.x ||
+        a.y + a.h + ARRANGEMENT_GAP <= b.y || b.y + b.h + ARRANGEMENT_GAP <= a.y) continue;
+    expect.fail(`Missing gap between images ${a.id} and ${b.id}`);
   }
 };
 it('rows retain left-to-right order, align image centres and use visible-image gaps', () => {
@@ -62,5 +66,5 @@ it('handles an empty/single selection and fallback sizes; rejects impossible lin
   expect(() => arrangeBoardImages([source[0], source[0]], 'collage')).toThrow('invalid positions');
   const many = Array.from({ length: 1000 }, (_, i) => ({ id: String(i), x: 0, y: 0, aspect: 1 }));
   expect(() => arrangeBoardImages(many, 'row')).toThrow('Try Collage'); expect(() => arrangeBoardImages(many, 'column')).toThrow('Try Collage');
-  const next = apply(many, 'collage'); expect(next).toHaveLength(1000); separated(next);
+  separated(apply(many, 'collage'));
 });

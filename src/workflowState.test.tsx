@@ -9,7 +9,9 @@ import { reverseLayout, saveTileLayout } from './tileLayout';
 import { restoreStashAnchor, useBoardPreferences } from './useBoardPreferences';
 import { filterBrowserImages, readImageBrowserView, browserGeometry } from './imageBrowserView';
 import { fitBoardView, revealBoardItem } from './stashView';
-import { addImages, createCategory, createProject, listImages, placeImagesOnBoard, saveImageMetadata, type LibraryImage, type LibraryCategory } from './libraryStore';
+import { addImages, listCategories, createCategory, createProject, listImages, placeImagesOnBoard, saveImageMetadata, type LibraryImage, type LibraryCategory } from './libraryStore';
+import { useProjectCommands } from './useProjectCommands';
+import { ForegroundOperations } from './foregroundOperations';
 import { usePreviewCount } from './useRootIntake';
 
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -262,4 +264,29 @@ it('checks large arrangements by ID without reading or writing folder preference
     expect(get).not.toHaveBeenCalledWith('folder-sort-board:' + id);
     expect(set).not.toHaveBeenCalledWith('folder-sort-board:' + id, expect.anything());
   } finally { get.mockRestore(); set.mockRestore(); }
+});
+
+it('records a committed edit and consumes its Undo even when both refreshes fail', async () => {
+  const project = await createProject('Offline view');
+  const folder = await createCategory(project.id, 'Before');
+  const operations = new ForegroundOperations();
+  const setError = vi.fn();
+  const refresh = vi.fn().mockRejectedValue(new Error('Read failed'));
+  const { result } = renderHook(() => {
+    const history = useActionHistory(project.id);
+    const commands = useProjectCommands({
+      library: { activeId: project.id, projects: [project], categories: [folder], images: [], setImages: vi.fn(), setProjects: vi.fn() },
+      operations, history, boardSaves: 0, setSelected: vi.fn(), refresh, setError, setMessage: vi.fn(),
+    });
+    return { history, commands };
+  });
+  await act(async () => { await result.current.commands.renameStash(folder.id, 'After'); });
+  expect((await listCategories(project.id))[0].name).toBe('After');
+  expect(result.current.history.current?.kind).toBe('rename');
+  expect(setError).toHaveBeenLastCalledWith(expect.stringContaining('was saved'));
+  await act(async () => { await result.current.commands.undoRecent(); });
+  expect((await listCategories(project.id))[0].name).toBe('Before');
+  expect(result.current.history.current).toBeNull();
+  expect(setError).toHaveBeenLastCalledWith(expect.stringContaining('was saved'));
+  expect(operations.busy).toBe(false);
 });

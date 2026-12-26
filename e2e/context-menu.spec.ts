@@ -58,8 +58,10 @@ test('board right-click preserves group selection, z-order, positions and camera
   const cards = staged.map(image => page.getByTestId('card-' + image.id));
   await cards[0].click(); await cards[1].click({ modifiers: ['Shift'] });
   const visuals = () => pane(page).locator('.card').evaluateAll(nodes => nodes.map(node => ({ id: (node as HTMLElement).dataset.testid, transform: (node as HTMLElement).style.transform, z: (node as HTMLElement).style.zIndex })));
-  const layout = await visuals(), scroll = await pane(page).getByRole('region', { name: 'Sorting board', exact: true }).evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop }));
+  const readScroll = () => pane(page).getByRole('region', { name: 'Sorting board', exact: true }).evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop }));
+  const layout = await visuals(), scroll = await readScroll();
   await right(cards[0]); await expect(menu(page)).toContainText('2 images selected'); await expect(action(page, 'View image')).toHaveCount(0);
+  expect(await readScroll()).toEqual(scroll);
   expect(await visuals()).toEqual(layout); expect((await records(page)).images).toEqual(before.images);
   await page.keyboard.press('Escape'); await expect(menu(page)).toHaveCount(0); await expect(cards[0]).toBeFocused();
   await right(cards[0]); await action(page, 'Move to folder…').click();
@@ -69,7 +71,6 @@ test('board right-click preserves group selection, z-order, positions and camera
   await right(cards[2]); await expect(action(page, 'View image')).toBeVisible(); await expect(menu(page)).not.toContainText('2 images selected');
   await action(page, 'Remove from staging').click(); await expect(cards[2]).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo remove from staging', exact: true }).click(); await idle(page); expect((await records(page)).images).toEqual(before.images);
-  expect(scroll).not.toBeUndefined();
 });
 
 test('keyboard menus clamp at viewport edges and dismiss without clearing selection; editable controls and Shift-right-click stay native', async ({ page }, info) => {

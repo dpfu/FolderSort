@@ -1,12 +1,6 @@
 import type { Page } from '@playwright/test';
 import { showImageBrowser } from './menuBar';
 
-export async function openPileOptions(page: Page) {
-  await showImageBrowser(page);
-  const options = page.getByRole('button', { name: 'Filters & view' });
-  if (await options.getAttribute('aria-expanded') !== 'true') await options.click();
-}
-
 export async function choosePileOrder(page: Page, order: string) {
   await showImageBrowser(page);
   await page.getByRole('combobox', { name: 'Image browser order' }).selectOption(order);

@@ -1,7 +1,7 @@
-import { test, expect } from './fixtures';
+import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
-import { choosePileOrder, addBrowserImages, openPileOptions } from './pileDock';
-import { fitBoard, createBoardStash, navigateOverview, backToProject, browserSelectAll, renameUntitledFolder } from './menuBar';
+import { choosePileOrder, addBrowserImages } from './pileDock';
+import { fitBoard, createBoardStash, navigateOverview, backToProject, browserSelectAll, renameUntitledFolder, openBrowserFilters, openBoardActions } from './menuBar';
 
 async function seed(page: Page, count: number) {
   await page.goto('/');
@@ -19,7 +19,10 @@ async function seed(page: Page, count: number) {
       tx.objectStore('images').put({ id, projectId: 'browser', path: `image-${String(i).padStart(4, '0')}.png`, mime: 'image/png', size: blob.size, addedAt: i, categoryId: null, placement: 'tray' }, id);
       tx.objectStore('assets').put(blob, id);
     }
-    await new Promise<void>(resolve => { tx.oncomplete = () => resolve(); }); db.close();
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    }).finally(() => db.close());
   }, count);
   await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace' }).click();
   await choosePileOrder(page, 'name');
@@ -63,7 +66,7 @@ test('browser remains project-wide through stash navigation, assignment filters 
   await expect(browser(page).getByRole('button', { name: 'Unsorted 9', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Folder Travel', exact: true }).locator('.stash-tile__open')).toContainText('3 images');
   await expect(page.getByRole('button', { name: 'Top image image-0002.png in folder Travel', exact: true })).toBeVisible();
-  await page.screenshot({ path: '/tmp/foldersort-image-browser-desktop.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-image-browser-desktop.png') });
   await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace' }).click();
   await expect(browser(page).getByRole('button', { name: 'Unsorted 9', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('region', { name: 'Folder Travel', exact: true }).locator('.stash-tile__open')).toContainText('3 images');
@@ -98,7 +101,7 @@ test('3000 images stay virtualized through scroll, filtering, focus layout and r
   await scroller.evaluate(element => element.scrollTop = element.scrollHeight);
   await expect(region.getByRole('group', { name: /^Card: image-2999\.png/ })).toBeVisible();
   expect(await region.locator('.card').count()).toBeLessThan(70);
-  await openPileOptions(page); await page.getByRole('searchbox', { name: 'Find images' }).fill('image-2999');
+  await openBrowserFilters(page); await page.getByRole('searchbox', { name: 'Find images' }).fill('image-2999');
   await expect(region.locator('.card')).toHaveCount(1);
   await region.getByRole('group', { name: /^Card: image-2999\.png/ }).click();
   await page.getByRole('searchbox', { name: 'Find images' }).fill('image-0000');
@@ -135,7 +138,7 @@ test('browser, stash actions and undo remain reachable on narrow and short scree
     await expect(browser(page).locator('.card').first()).toBeInViewport();
     await expect.poll(() => browser(page).locator('.card img').first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
-  await page.screenshot({ path: '/tmp/foldersort-image-browser-mobile.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-image-browser-mobile.png') });
 });
 
 test('bulk intake moves membership once and keeps the collection and board virtualized', async ({ page }) => {
@@ -207,7 +210,7 @@ test('Undo restores a moved stash after returning from the project screen', asyn
 });
 
 test('keyboard navigation crosses focus images and the continuous thumbnail grid', async ({ page }) => {
-  await seed(page, 12); await openPileOptions(page);
+  await seed(page, 12); await openBrowserFilters(page);
   await page.getByRole('combobox', { name: 'Large previews' }).selectOption('3');
   await page.getByRole('button', { name: 'Filters & view', exact: true }).click();
   const card = (index: number) => browser(page).getByRole('group', { name: new RegExp(`^Card: image-${String(index).padStart(4, '0')}\\.png`) });
@@ -217,4 +220,44 @@ test('keyboard navigation crosses focus images and the continuous thumbnail grid
   await page.keyboard.press('ArrowUp'); await expect(card(2)).toBeFocused();
   await page.getByRole('button', { name: 'Show next focus images', exact: true }).click();
   await card(3).focus(); await page.keyboard.press('ArrowRight'); await expect(card(4)).toBeFocused();
+});
+
+test('View image follows the filtered browser and Escape closes a focused move dialog', async ({ page }) => {
+  await seed(page, 12);
+  await openBrowserFilters(page);
+  await page.getByRole('searchbox', { name: 'Find images' }).fill('image-000');
+  const first = browser(page).getByTestId('browser-card-browser-0');
+  await first.click();
+  await openBoardActions(page);
+  await page.getByRole('button', { name: 'View image', exact: true }).click();
+  const review = page.locator('.image-review');
+  await expect(review.locator('.image-preview__nav span')).toHaveText('1 / 10');
+  await review.getByRole('button', { name: 'Next image' }).click();
+  await expect(review.locator('.image-review__title strong')).toHaveText('image-0001.png');
+  await review.getByRole('button', { name: 'Close image' }).click();
+  await first.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Move to folder/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Move to folder', exact: true });
+  await dialog.getByRole('button').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('folder creation and project export stay reachable in compact layouts', async ({ page }) => {
+  await seed(page, 4);
+  await browser(page).getByTestId('browser-card-browser-0').dblclick();
+  const review = page.locator('.image-review');
+  await expect(review).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 360 });
+  const create = review.getByRole('button', { name: 'New folder', exact: true });
+  await expect(create).toBeInViewport({ ratio: 1 });
+  await create.click();
+  await review.getByRole('textbox', { name: 'New folder name' }).fill('Landscapes');
+  await review.getByRole('button', { name: 'Create & move' }).click();
+  await expect(review.locator('.image-review__title small')).toHaveText('Landscapes');
+  await review.getByRole('button', { name: 'Close image' }).click();
+  await backToProject(page);
+  await page.setViewportSize({ width: 460, height: 845 });
+  await page.getByRole('button', { name: 'Export project', exact: true }).click();
+  await expect(page.locator('.project-export .action-menu__panel')).toBeInViewport({ ratio: 1 });
 });

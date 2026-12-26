@@ -1,6 +1,5 @@
-import { saveProject } from './menuBar';
+import { saveProject, backToProject, createBoardStash, openProjectActions } from './menuBar';
 import { test, expect } from './persistentFixtures';
-import { backToProject, createBoardStash, openProjectActions } from './menuBar';
 
 // PNG decoding can hide missing MIME types by sniffing its bytes. SVG cannot.
 test('SVG originals and regenerated previews remain readable after a ZIP backup round trip', async ({ page }) => {

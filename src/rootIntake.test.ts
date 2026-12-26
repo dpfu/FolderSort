@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
-import { addImages, createProject, listImages, prepareStashBoard, placeImagesOnBoard, removeImagesFromBoard, removeImagesFromStaging, restoreImageStates, createStashWithImages, undoStashCreation, exportProjectDirectory, importProjectFiles, getImageBlob, saveImageMetadata, listCategories } from './libraryStore';
+import { isImageFile, removeEmptyStash, createCategory, renameCategory, assignImageCategories, addImages, createProject, listImages, prepareStashBoard, placeImagesOnBoard, removeImagesFromBoard, removeImagesFromStaging, restoreImageStates, createStashWithImages, undoStashCreation, exportProjectDirectory, importProjectFiles, getImageBlob, saveImageMetadata, listCategories } from './libraryStore';
 import { vi } from 'vitest';
 import { imageOnScopeBoard } from './stashBoard';
 import { randomBatch, clampBatch } from './useRootIntake';
@@ -120,4 +120,41 @@ it('removes only direct folder members into waiting, and restores membership, st
     board: { placement: image.placement, boardScope: image.boardScope, boardX: image.boardX, boardY: image.boardY, rootOnBoard: image.rootOnBoard } })));
   expect(await listImages(project.id)).toEqual(before);
   expect(await (await getImageBlob(images[0].id))!.text()).toBe('a');
+});
+
+it('serializes competing renames before checking sibling names', async () => {
+  const project = await createProject('Concurrent names');
+  const a = await createCategory(project.id, 'A');
+  const b = await createCategory(project.id, 'B');
+  const results = await Promise.allSettled([renameCategory(a.id, 'Shared'), renameCategory(b.id, 'shared')]);
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find(result => result.status === 'rejected')?.reason.message).toMatch(/already exists/);
+  const folders = await listCategories(project.id);
+  expect(folders).toHaveLength(2);
+  expect(folders.filter(folder => folder.name.toLowerCase() === 'shared')).toHaveLength(1);
+});
+
+it('refuses to undo creation over an image moved out by another tab', async () => {
+  const project = await createProject('Concurrent moves');
+  const destination = await createCategory(project.id, 'New destination');
+  await addImages(project.id, [{ path: 'a.png', file: new File(['a'], 'a.png', { type: 'image/png' }) }]);
+  const [image] = await listImages(project.id);
+  const { category, states } = await createStashWithImages(project.id, [image.id], null);
+  await assignImageCategories(project.id, [{ id: image.id, categoryId: destination.id }]);
+  await expect(undoStashCreation(project.id, category.id, states)).rejects.toThrow(/restore/);
+  expect((await listImages(project.id))[0].categoryId).toBe(destination.id);
+  expect((await listCategories(project.id)).map(folder => folder.id)).toContain(category.id);
+});
+
+it('checks import destinations at write time and skips unsupported file extensions', async () => {
+  const project = await createProject('Folder import');
+  const folder = await createCategory(project.id, 'Source');
+  const path = 'Source/a.png';
+  const assignments = new Map([[path, folder.id]]);
+  await removeEmptyStash(project.id, folder.id);
+  const file = new File(['a'], 'a.PNG');
+  await expect(addImages(project.id, [{ path, file }], undefined, assignments)).rejects.toThrow(/import folder/);
+  expect(await listImages(project.id)).toEqual([]);
+  expect(isImageFile(file)).toBe(true);
+  for (const suffix of ['constructor', '__proto__']) expect(isImageFile(new File(['x'], 'bad.' + suffix))).toBe(false);
 });

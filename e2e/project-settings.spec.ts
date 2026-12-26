@@ -1,12 +1,10 @@
-import { saveProject } from './menuBar';
-import { acceptSuggestionPreview } from './menuBar';
+import { saveProject, acceptSuggestionPreview, backToProject, createBoardStash, openBoardActions, openBrowserFilters, openProjectActions } from './menuBar';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
 import { mockClipInference } from './clipFixtures';
-import { backToProject, createBoardStash, openBoardActions, openBrowserFilters, openProjectActions } from './menuBar';
-import { addBrowserImages, choosePileOrder, openPileOptions } from './pileDock';
+import { addBrowserImages, choosePileOrder } from './pileDock';
 
 async function fixture(page: Page) {
   await page.goto('/');
@@ -58,7 +56,7 @@ test('automatically indexes across screens, reuses saved features, adds only new
   await expect.poll(async () => (await workers(page)).embeds).toBe(16); await expect(status).toContainText('CLIP 14 / 14 indexed');
   expect((await workers(page)).models).toBe(2);
   const rebuilt = await saved(page); for (const image of after) expect(rebuilt.find(item => item.id === image.id)).toEqual(image);
-  await page.screenshot({ path: '/tmp/foldersort-auto-index-project.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('foldersort-auto-index-project.png'), fullPage: true });
 });
 
 test('pause holds across navigation and imports; disabling keeps saved features until re-enabled', async ({ page }) => {
@@ -105,7 +103,7 @@ test('project settings default on, persist per project and round-trip in a backu
 
 test('turning CLIP off removes every content action; color matching still works', async ({ page }) => {
   await mockClipInference(page); await fixture(page); await backToProject(page); await setting(page).uncheck(); const stopped = await workers(page); await page.getByRole('button', { name: 'Open sorting workspace' }).click();
-  await openPileOptions(page); await expect(page.getByRole('combobox', { name: 'Image browser order' }).locator('option[value=semantic]')).toHaveCount(0); await page.keyboard.press('Escape');
+  await openBrowserFilters(page); await expect(page.getByRole('combobox', { name: 'Image browser order' }).locator('option[value=semantic]')).toHaveCount(0); await page.keyboard.press('Escape');
   await choosePileOrder(page, 'name');
   const cards = page.locator('.image-browser .card'); for (let i = 0; i < 3; i++) await cards.nth(i).click(i ? { modifiers: ['Shift'] } : {});
   await createBoardStash(page); const name = page.getByRole('textbox', { name: 'Folder name', exact: true }); await name.fill('Color'); await name.press('Enter');
@@ -162,6 +160,6 @@ for (const width of [320, 390, 1440]) {
     await expect(page.locator('.library-view-choices, .project-collection')).toHaveCount(0);
     await expect(page.getByText('Board saved.', { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await page.screenshot({ path: `/tmp/foldersort-project-screen-${width}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`foldersort-project-screen-${width}.png`), fullPage: true });
   });
 }

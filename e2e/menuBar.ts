@@ -46,14 +46,8 @@ export async function zoomBoard(page: Page, direction: 'in' | 'out') {
 export async function fitBoard(page: Page) {
   const direct = page.locator('.workspace-fit');
   if (await direct.isVisible()) { await direct.click(); return; }
-  const zoom = page.locator('.workspace-zoom-menu');
-  if (await zoom.isVisible()) {
-    if (!await zoom.evaluate(element => (element as HTMLDetailsElement).open)) await zoom.locator('summary').click();
-    await zoom.getByRole('button', { name: 'Fit board', exact: true }).click();
-  } else {
-    await openBoardActions(page, 'Board view');
-    await page.getByRole('button', { name: 'Fit board', exact: true }).click();
-  }
+  await openBoardActions(page, 'Board view');
+  await page.getByRole('button', { name: 'Fit board', exact: true }).click();
 }
 export async function createBoardStash(page: Page) {
   await page.getByRole('group', { name: 'Image actions', exact: true }).getByRole('button', { name: /^Create folder(?: with [\d,]+ images?)?$/ }).click();
@@ -92,7 +86,6 @@ export async function openBrowserFilters(page: Page) {
   const toggle = page.getByRole('button', { name: 'Filters & view', exact: true });
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
 }
-export async function browserOptions(page: Page) { await openBrowserFilters(page); }
 export async function moveReviewedImage(page: Page, stash: string | null) {
   const review = page.locator('.image-review');
   if (!await review.locator('.image-review-folders').count()) await review.getByRole('button', { name: 'Show folders', exact: true }).click();
@@ -111,15 +104,6 @@ export async function closeProjectImage(page: Page) {
   await page.getByRole('button', { name: 'Close image' }).click();
   await page.getByRole('button', { name: 'Return to sorting board' }).click();
   await backToProject(page);
-}
-export async function hideBrowserFilters(page: Page) {
-  const toggle = page.getByRole('button', { name: 'Filters & view', exact: true });
-  if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
-}
-export async function browserImageSize(page: Page, size: number) {
-  await openBrowserFilters(page);
-  await page.getByRole('slider', { name: 'Browser thumbnail size' }).fill(String(size));
-  await hideBrowserFilters(page);
 }
 export async function browserSelectAll(page: Page) {
   await showImageBrowser(page);

@@ -69,7 +69,7 @@ export default function ProjectScreen(props: Props) {
         <button type="button" className="library-button" aria-label="Open sorting workspace" disabled={props.busy || !total} onClick={props.onOpen}><LayoutDashboard size={18} />Open board</button>
         <button type="button" className="library-button library-button--quiet" aria-label="Explore project images" disabled={props.busy || !total} onClick={props.onBrowse}><GalleryVerticalEnd size={18} />Browse images</button>
         <button type="button" className="library-button library-button--quiet" title="Download a .sortboard file to reopen in Folder Sort" disabled={props.busy} onClick={() => props.onBackup('zip')}><Save size={18} />Save project</button>
-        <ActionMenu label="Export project" className="project-export" trigger={<><Download size={18} /><span>Export</span></>}>
+        <ActionMenu floating label="Export project" className="project-export" trigger={<><Download size={18} /><span>Export</span></>}>
           <ExportActions projectName={props.project.name} images={props.images} categories={props.categories} busy={props.busy} canFolder={props.canFolder} onSorted={props.onSorted} />
         </ActionMenu>
       </div>

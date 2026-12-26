@@ -241,21 +241,19 @@ function DraggableCardComponent({
         });
         return;
       }
-      // Focus without native scroll-to-reveal before the browser's default
-      // pointer focus. The board camera owns scrolling during a drag.
-      if (e.button === 0 && mode === 'sort') e.currentTarget.focus({ preventScroll: true });
+      // WebKit can reposition a thumbnail on focus, even with preventScroll.
+      const selecting = e.shiftKey || e.metaKey || e.ctrlKey || selectionOnly;
+      const rect = dragEnabled && !selecting ? e.currentTarget.getBoundingClientRect() : null;
+      if (mode === 'sort') e.currentTarget.focus({ preventScroll: true });
       // Avoid preventDefault here; pointer capture must keep working on touch.
       gesture.press(!!isSelected);
-      if (e.shiftKey || e.metaKey || e.ctrlKey || selectionOnly) {
+      if (selecting) {
         onSelectCard?.(card.id, { toggle: true, ...(appearance === 'browser' && e.shiftKey ? { range: true } : {}) });
       } else if (!isSelected) {
         onSelectCard?.(card.id, { toggle: false });
       }
-      if (!selectionOnly && !e.shiftKey && !e.metaKey && !e.ctrlKey) onBringToFront(card.id);
-      if (!dragEnabled) return;
-      if (e.button !== 0) return;
-      if (e.shiftKey || e.metaKey || e.ctrlKey || selectionOnly) return;
-      const rect = e.currentTarget.getBoundingClientRect();
+      if (!selecting) onBringToFront(card.id);
+      if (!rect) return;
       dragAnchorRef.current = {
         x: clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1),
         y: clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1),

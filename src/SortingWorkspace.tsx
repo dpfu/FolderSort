@@ -200,6 +200,7 @@ export default function SortingWorkspace({
   const focusAction = useWorkspaceActionFocus(workspaceRef, busy || saving || chooserOpen || !!dragging);
   const [hoverCategoryId, setHoverCategoryId] = React.useState<string | null>(null);
   const [similarityMethod, setSimilarityMethod] = React.useState<SimilarityMethod>(clipEnabled ? 'clip' : 'color');
+  const browserIds = React.useRef<string[]>(null);
   const selectionOrigin = React.useRef<'board' | 'browser'>('board');
   const selectBrowserImage = useStableCallback((id: string, options?: { toggle?: boolean }) => {
     rootIntake.dismiss(); clearFolders(); selectionOrigin.current = 'browser'; selectImage(id, options);
@@ -1001,9 +1002,9 @@ export default function SortingWorkspace({
     onKeyDown={event => {
       if (event.defaultPrevented) return;
 
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.target instanceof Element && event.target.closest('dialog, [role="dialog"], input, textarea, select, [contenteditable="true"]')) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a' &&
-        !(event.target instanceof Element && event.target.closest('dialog, [role="dialog"], .image-browser'))) {
+        !(event.target instanceof Element && event.target.closest('.image-browser'))) {
         if (busy || saving || dragging || folderDragId || previewDragging) return;
         event.preventDefault(); selectionOrigin.current = 'board';
         clearFolders(); setSelectedIds(new Set(boardImages.map(image => image.id))); setSelectedId(boardImages.at(-1)?.id || null);
@@ -1045,9 +1046,14 @@ export default function SortingWorkspace({
       removal={selectedImages.length > 0 && selectedImages.every(image => imageOnScopeBoard(image, scopeId)) ? { label: removalLabel, onRemove: () => removeFromBoard([...selectedIds]) } : undefined}
       onSelectMode={() => setMultiSelect(value => !value)} onCreate={() => void createStash([...selectedIds])}
       onArrange={canArrange ? mode => void arrangement.arrange(mode) : undefined}
-      onInspect={() => { if (selectedImages[0]) onOpenImage(selectedImages[0], { ids: boardImages.map(image => image.id), parentId: scopeId }); }}
+      onInspect={() => {
+        const image = selectedImages[0];
+        if (!image) return;
+        const ids = selectionOrigin.current === 'browser' ? browserIds.current : boardImages.map(item => item.id);
+        onOpenImage(image, { ids: ids?.includes(image.id) ? ids : [image.id], parentId: scopeId });
+      }}
       onZoom={setZoom} onFit={fitBoard} onRename={onRenameStash} onMoveFolder={requestFolderMove} currentEmpty={!boardImages.length && !categoryLayout.groups.length} onDelete={deleteEmptyStash} />
-    <ImageBrowser scopeId={scopeId} destinationName={currentStash?.name.split('/').at(-1) || 'Staging'} projectId={projectId} images={orderedImages} categories={categories} thumbnails={thumbnails} importedImageIds={importedImageIds}
+    <ImageBrowser displayedIds={browserIds} scopeId={scopeId} destinationName={currentStash?.name.split('/').at(-1) || 'Staging'} projectId={projectId} images={orderedImages} categories={categories} thumbnails={thumbnails} importedImageIds={importedImageIds}
       onBoardIds={onBoardIds} selectedIds={hasFolders ? NO_BROWSER_SELECTION : selectedIds} draggingId={dragging?.id} multiSelect={multiSelect}
       busy={busy || saving || arrangement.running} preparing={preparingOrder} clipEnabled={clipEnabled} order={pileOrder} reversed={reverseOrder} status={analysisStatus || analysisNotice || (analysisProgress.failed > 0 ? `${analysisProgress.failed} previews unavailable` : '')}
       expanded={browserPanel.expanded} onExpanded={expanded => { if (expanded) closeRandomDraft(); setBrowserPanel(current => ({ ...current, expanded })); }} regionRef={browserRef} onPanel={updateBrowserPanel}

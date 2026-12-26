@@ -91,10 +91,14 @@ export function cleanRelativePath(value: string): string {
   return parts.join('/');
 }
 
+const imageTypes = new Map(Object.entries({
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
+}));
+
 function imageMime(file: File): string | null {
   if (file.type.startsWith('image/')) return file.type;
-  const extension = file.name.split('.').pop()?.toLowerCase();
-  return ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml' } as Record<string, string>)[extension || ''] || null;
+  return imageTypes.get(file.name.split('.').pop()!.toLowerCase()) ?? null;
 }
 
 export function isImageFile(file: File): boolean {
@@ -303,42 +307,43 @@ export async function createCategory(projectId: string, name: string, mode: 'cre
 export async function renameCategory(id: string, name: string, naming?: Pick<LibraryCategory, 'unnamed' | 'namingPrompted'>): Promise<LibraryCategory> {
   const cleanName = storedCategoryName(name);
   const db = await database;
-  const category = await db.get('categories', id);
-  if (!category) throw new Error('Folder not found.');
-  const existing = await listCategories(category.projectId);
-  const oldPrefix = `${category.name}/`;
-  if (cleanName.toLocaleLowerCase().startsWith(oldPrefix.toLocaleLowerCase())) {
-    throw new Error('A folder cannot move inside itself.');
-  }
-  const moving = existing.filter((item) => item.id === id || item.name.toLocaleLowerCase().startsWith(oldPrefix.toLocaleLowerCase()));
-  const other = existing.filter((item) => !moving.some((move) => move.id === item.id));
-  const additions: LibraryCategory[] = [];
-  let parent = '';
-  const parts = cleanName.split('/');
-  for (const part of parts.slice(0, -1)) {
-    const candidate = parent ? `${parent}/${part}` : part;
-    const present = other.find((item) => item.name.toLocaleLowerCase() === candidate.toLocaleLowerCase());
-    if (present) parent = present.name;
-    else {
-      const created = { id: nanoid(), projectId: category.projectId, name: candidate, createdAt: Date.now() };
-      additions.push(created);
-      other.push(created);
-      parent = candidate;
-    }
-  }
-  const newName = parent ? `${parent}/${parts.at(-1)}` : parts[0];
-  const renamed = moving.map((item) => ({ ...item, ...(item.id === id ? naming || { unnamed: false, namingPrompted: true } : {}), name: item.id === id ? newName : `${newName}${item.name.slice(category.name.length)}` }));
-  const names = new Set(other.map((item) => item.name.toLocaleLowerCase()));
-  for (const item of renamed) {
-    const key = item.name.toLocaleLowerCase();
-    if (names.has(key)) throw new Error('A folder with this name already exists.');
-    names.add(key);
-  }
   const tx = db.transaction('categories', 'readwrite');
-  for (const item of additions) await tx.store.put(item, item.id);
-  for (const item of renamed) await tx.store.put(item, item.id);
-  await tx.done;
-  return renamed.find((item) => item.id === id)!;
+  return commitTransaction(tx, async () => {
+    const category = await tx.store.get(id);
+    if (!category) throw new Error('Folder not found.');
+    const existing = await tx.store.index('byProject').getAll(category.projectId);
+    const oldPrefix = `${category.name}/`;
+    if (cleanName.toLocaleLowerCase().startsWith(oldPrefix.toLocaleLowerCase())) {
+      throw new Error('A folder cannot move inside itself.');
+    }
+    const moving = existing.filter((item) => item.id === id || item.name.toLocaleLowerCase().startsWith(oldPrefix.toLocaleLowerCase()));
+    const other = existing.filter((item) => !moving.some((move) => move.id === item.id));
+    const additions: LibraryCategory[] = [];
+    let parent = '';
+    const parts = cleanName.split('/');
+    for (const part of parts.slice(0, -1)) {
+      const candidate = parent ? `${parent}/${part}` : part;
+      const present = other.find((item) => item.name.toLocaleLowerCase() === candidate.toLocaleLowerCase());
+      if (present) parent = present.name;
+      else {
+        const created = { id: nanoid(), projectId: category.projectId, name: candidate, createdAt: Date.now() };
+        additions.push(created);
+        other.push(created);
+        parent = candidate;
+      }
+    }
+    const newName = parent ? `${parent}/${parts.at(-1)}` : parts[0];
+    const renamed = moving.map((item) => ({ ...item, ...(item.id === id ? naming || { unnamed: false, namingPrompted: true } : {}), name: item.id === id ? newName : `${newName}${item.name.slice(category.name.length)}` }));
+    const names = new Set(other.map((item) => item.name.toLocaleLowerCase()));
+    for (const item of renamed) {
+      const key = item.name.toLocaleLowerCase();
+      if (names.has(key)) throw new Error('A folder with this name already exists.');
+      names.add(key);
+    }
+    for (const item of additions) await tx.store.put(item, item.id);
+    for (const item of renamed) await tx.store.put(item, item.id);
+    return renamed.find((item) => item.id === id)!;
+  });
 }
 
 export async function assignImageCategory(imageId: string, categoryId: string | null, boardPosition?: { x: number; y: number }): Promise<void> {
@@ -405,11 +410,11 @@ export async function undoStashCreation(projectId: string, stashId: string, stat
     ]);
     if (!project || !stash || stash.projectId !== projectId) throw new Error('Folder not found in this project');
     const restoring = new Map(states.map(state => [state.id, state]));
-    const imageIds = new Set(images.map(image => image.id));
+    const members = new Set(images.filter(image => image.categoryId === stashId).map(image => image.id));
     const categoryIds = new Set(categories.map(category => category.id));
     if (categories.some(child => child.name.toLocaleLowerCase().startsWith(`${stash.name.toLocaleLowerCase()}/`)) ||
       images.some(image => image.categoryId === stashId && !restoring.has(image.id))) throw new Error('This folder has new contents. Move them out before undoing its creation.');
-    if (states.some(state => !imageIds.has(state.id) || state.categoryId && !categoryIds.has(state.categoryId) || state.board?.boardScope && !categoryIds.has(state.board.boardScope))) throw new Error('Could not restore the previous folder.');
+    if (states.some(state => !members.has(state.id) || state.categoryId && !categoryIds.has(state.categoryId) || state.board?.boardScope && !categoryIds.has(state.board.boardScope))) throw new Error('Could not restore the previous folder.');
     await Promise.all(images.filter(image => restoring.has(image.id)).map(image => {
       const state = restoring.get(image.id)!;
       const restored = { ...image, categoryId: state.categoryId ?? null };
@@ -680,10 +685,11 @@ export async function addImages(
     }
     const id = nanoid();
     const now = Date.now();
+    const categoryId = initialCategoryByPath?.get(path) || null;
     const image: LibraryImage = { id, projectId, path, mime, size: item.file.size, addedAt: now,
       fileModifiedAt: Number.isFinite(item.file.lastModified) ? item.file.lastModified : null,
-      categoryId: initialCategoryByPath?.get(path) || null, boardScope: initialCategoryByPath?.get(path) || null, rootOnBoard: initialCategoryByPath?.get(path) ? undefined : false, placement: 'board' };
-    const tx = db.transaction(['assets', 'images', 'projects'], 'readwrite');
+      categoryId, boardScope: categoryId, rootOnBoard: categoryId ? undefined : false, placement: 'board' };
+    const tx = db.transaction(['assets', 'images', 'projects', 'categories'], 'readwrite');
     try {
       const current = await tx.objectStore('projects').get(projectId);
       if (!current) throw new Error('Project not found');
@@ -700,8 +706,12 @@ export async function addImages(
           continue;
         }
       }
-      const stashSequence = (current.stashSequence || 0) + Number(!!image.categoryId);
-      if (image.categoryId) image.stashOrder = stashSequence;
+      let stashSequence = current.stashSequence || 0;
+      if (categoryId) {
+        const folder = await tx.objectStore('categories').get(categoryId);
+        if (folder?.projectId !== projectId) throw new Error('The import folder is no longer available. Reload and retry the import.');
+        image.stashOrder = ++stashSequence;
+      }
       await tx.objectStore('assets').put(item.file, id);
       await tx.objectStore('images').put(image, id);
       await tx.objectStore('projects').put({ ...current, stashSequence, imagePathRevision: ++revision, updatedAt: now }, projectId);

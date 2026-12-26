@@ -1,6 +1,5 @@
-import { saveProject } from './menuBar';
+import { saveProject, openProjectActions, backToProject } from './menuBar';
 import { test, expect } from './persistentFixtures';
-import { openProjectActions, backToProject } from './menuBar';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
 

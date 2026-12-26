@@ -1,7 +1,6 @@
-import { acceptRandomPreview } from './menuBar';
+import { acceptRandomPreview, createBoardStash, addAllUnsortedToBoard, zoomBoard } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
-import { createBoardStash, addAllUnsortedToBoard, zoomBoard } from './menuBar';
 import { mockClipInference } from './clipFixtures';
 
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });

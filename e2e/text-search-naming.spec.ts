@@ -1,7 +1,6 @@
-import { saveProject } from './menuBar';
+import { saveProject, backToProject, navigateOverview, openBoardActions, openBrowserFilters, openWorkspaceExport } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import { mockClipInference } from './clipFixtures';
-import { backToProject, navigateOverview, openBoardActions, openBrowserFilters, openWorkspaceExport } from './menuBar';
 import JSZip from 'jszip';
 import fs from 'node:fs/promises';
 import type { Page } from '@playwright/test';

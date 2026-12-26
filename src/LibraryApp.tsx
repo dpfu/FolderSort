@@ -73,7 +73,7 @@ export default function LibraryApp() {
     onError: setError, onSaved: () => setError(''), onMessage: setMessage, onSaving: setBoardSaves,
     remember: history.remember, invalidateFrom: history.invalidateFrom });
 
-  const { run, undoRecent, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
+  const { run, refreshAfterCommit, undoRecent, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
     library, operations, history, boardSaves, setSelected, refresh, setError, setMessage });
 
   const { cancelDiscovery, pendingImport, setPendingImport, ingest, beginImport, drop, importZip, importFolder, exportSorted, exportBackup } = useProjectTransfers({
@@ -152,9 +152,10 @@ export default function LibraryApp() {
     void run('Deleting image from project…', async () => {
       const snapshot = await removeImageWithUndo(selected.id);
       if (!snapshot) return;
-      setSelected(undefined); await refresh(activeId);
+      setSelected(undefined);
       setMessage('Image deleted from this project.');
       history.remember({ projectId: snapshot.image.projectId, kind: 'delete', message: `Deleted ${selected.path.split('/').at(-1)} from this project.`, detail: 'Your original file is kept. Undo restores the image and its folder and position.', label: 'Undo delete', restored: 'Image restored to the project.', restore: () => restoreRemovedImage(snapshot) });
+      await refreshAfterCommit();
     });
   }} /> : null;
 

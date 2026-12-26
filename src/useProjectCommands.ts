@@ -73,15 +73,24 @@ export function useProjectCommands({
     }
   };
 
+  // The write and its Undo entry are final even if reloading the view fails.
+  const refreshAfterCommit = async () => {
+    try {
+      return await refresh(activeId);
+    } catch {
+      setError('Your change was saved, but the view could not refresh. Reload before continuing.');
+    }
+  };
+
   const undoRecent = async () => {
     if (!undoAction || operations.busy || boardSaves) return;
     await run(
       'Restoring your last change…',
       async () => {
         await undoAction.restore();
-        const restored = await refresh(activeId);
-        if (undoAction.reviewImageId) setSelected(current => current ? restored?.find(image => image.id === undoAction.reviewImageId) || current : current);
         history.pop(undoAction.id);
+        const restored = await refreshAfterCommit();
+        if (undoAction.reviewImageId) setSelected(current => current ? restored?.find(image => image.id === undoAction.reviewImageId) || current : current);
         setMessage(undoAction.restored);
       },
       'undo',
@@ -208,7 +217,6 @@ export function useProjectCommands({
       const result = await createStashWithImages(activeId, ids, parentId, name === undefined ? undefined : folderLabel(name));
       // Anchor viewer-created folders before refresh can render a fallback tile.
       if (position) restoreStashAnchor(activeId, result.category.id, position);
-      await refresh(activeId);
       setMessage(`Folder created · ${ids.length} ${ids.length === 1 ? 'image' : 'images'}.`);
       history.remember({
         projectId: activeId,
@@ -222,6 +230,7 @@ export function useProjectCommands({
         restored: 'Folder creation undone.',
         restore: () => undoStashCreation(activeId, result.category.id, result.states),
       });
+      await refreshAfterCommit();
       return result.category;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -242,7 +251,6 @@ export function useProjectCommands({
       const parent = parentPath(previousFolder.name);
       const fullName = (parent ? parent + '/' : '') + folderLabel(name);
       await renameCategory(id, fullName);
-      await refresh(activeId);
       if (
         options?.initialNaming &&
         history.current?.kind === 'stash' &&
@@ -268,6 +276,7 @@ export function useProjectCommands({
             }).then(() => {}),
         });
       }
+      await refreshAfterCommit();
       if (!options?.initialNaming) setMessage('Folder renamed.');
     } finally {
       // Rename forms own their errors, including storage failures. Keep focus and
@@ -282,7 +291,6 @@ export function useProjectCommands({
     setError('');
     try {
       const snapshot = await removeEmptyStash(activeId, id);
-      await refresh(activeId);
       const name = snapshot.category.name.split('/').at(-1)!;
       history.remember({
         projectId: activeId,
@@ -294,6 +302,7 @@ export function useProjectCommands({
         restored: `Restored folder ${name}.`,
         restore: () => restoreEmptyStash(snapshot),
       });
+      await refreshAfterCommit();
       setMessage(`Deleted empty folder ${name}.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -310,13 +319,13 @@ export function useProjectCommands({
     try {
       const snapshot = await moveFolderTree(activeId, id, parentId);
       if (!snapshot) return;
-      await refresh(activeId);
       history.remember({
         projectId: activeId, kind: 'folder-move', stashId: id,
         message: 'Folder moved.', detail: 'Its images and subfolders stay together. Undo restores its previous location.',
         label: 'Undo folder move', restored: 'Previous folder location restored.',
         restore: () => restoreFolderMove(snapshot),
       });
+      await refreshAfterCommit();
       setMessage('Folder moved.');
     } finally { operations.finish(task); }
   };
@@ -354,6 +363,7 @@ export function useProjectCommands({
 
   return {
     run,
+    refreshAfterCommit,
     undoRecent,
     saveAssignments,
     createStash,

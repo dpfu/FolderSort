@@ -1,11 +1,10 @@
-import { showImageBrowser } from './menuBar';
+import { showImageBrowser, backToProject, browserSelectAll, createBoardStash, fitBoard, navigateOverview, openBoardActions, openBrowserFilters, zoomBoard } from './menuBar';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
-import { backToProject, browserSelectAll, createBoardStash, fitBoard, navigateOverview, openBoardActions, openBrowserFilters, zoomBoard } from './menuBar';
 
 const browser = (page: Page) => page.getByRole('region', { name: 'Image browser', exact: true });
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
@@ -127,7 +126,7 @@ test('project stash names open the requested board; Rename is separate and prese
   await expect(page.locator('[data-current-location]')).toHaveText('Parent'); await expect(board(page).locator('.card')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Open folder Parent/Details', exact: true })).toBeVisible();
   expect((await records(page)).map(({ id, categoryId }) => ({ id, categoryId }))).toEqual(before.map(({ id, categoryId }) => ({ id, categoryId })));
-  await page.screenshot({ path: '/tmp/foldersort-browser-fixes-desktop.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-browser-fixes-desktop.png') });
 });
 
 test('repeated stash creation and returning reveal the stack without rearranging saved anchors', async ({ page }) => {
@@ -232,7 +231,7 @@ test('finishing a filtered group offers the remaining unsorted images without hi
   await expect(browser(page).locator('.image-browser__header>span')).toHaveText('6 / 12'); await expect(page.getByRole('button', { name: 'Deselect images', exact: true })).toHaveCount(0);
   await expect(browser(page).getByRole('button', { name: /^Clear search:/ })).toHaveCount(0);
   expect((await records(page)).filter(image => image.categoryId)).toHaveLength(6);
-  await page.screenshot({ path: '/tmp/foldersort-five-flow.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-five-flow.png') });
 });
 
 test('mixed intake retains the whole comparison selection in Staging and in a stash', async ({ page }) => {
@@ -261,7 +260,7 @@ test('mixed intake retains the whole comparison selection in Staging and in a st
   expect((await records(page)).filter(image => image.categoryId)).toHaveLength(6);
   await page.getByRole('button', { name: 'Undo image move', exact: true }).click(); await idle(page);
   expect((await records(page)).map(({ id, categoryId, boardX, boardY }) => ({ id, categoryId, boardX, boardY }))).toEqual(beforeMove.map(({ id, categoryId, boardX, boardY }) => ({ id, categoryId, boardX, boardY })));
-  await page.screenshot({ path: '/tmp/foldersort-mixed-intake-fixed.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-mixed-intake-fixed.png') });
 });
 
 test('only initial naming groups with stash creation; later renames undo independently', async ({ page }) => {

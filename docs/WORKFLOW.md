@@ -33,6 +33,8 @@ Filename ordering uses the filename alone. Original paths and browser database k
 
 ## Workspace
 
+**View image** uses the order of the area where you selected the image. From the image browser, Previous and Next follow the current filter and displayed order. If a new filter has hidden the selected image, it opens on its own. From the board, navigation stays on the current board.
+
 The single-image reviewer fills the screen and opens its **Move to folder** panel on the right. Folder names assign only the displayed image; chevrons expand the hierarchy without changing the board. **Images** counts direct members; Staging excludes images still Waiting. Search narrows destinations, not the captured review queue. New folder creates and assigns in the original board's folder context. **Next after move** is optional and remembered per project; it advances only after the save succeeds, and Undo returns to the moved image and restores its exact previous location.
 
 A reviewer-created folder replaces its source's saved position when the image is on that parent board. For a Waiting image or an image from another board, it appears in the visible parent-board view; when unmounted, the saved parent camera supplies a deterministic fallback. The new tile is anchored before refresh, without moving other items or automatically fitting/panning the board. Creation Undo restores the image's previous membership and exact position.

@@ -37,7 +37,6 @@
 .image-browser__options { display:flex; flex-direction:column; gap:12px; max-height:32dvh; padding:12px 0; overflow-y:auto; scrollbar-width:thin; }
 .image-browser__options>label { display:flex; align-items:center; gap:8px; font-size:13px; }
 .image-browser__options select { flex:1; min-width:0; min-height:36px; padding:6px 30px 6px 8px; border:1px solid var(--browser-line); border-radius:7px; }
-.image-browser__options input[type=range] { flex:1; min-width:0; accent-color:#b3e5c6; }
 .image-browser__options>button { align-self:flex-start; padding:5px 0; border:0; background:transparent; color:var(--browser-muted); }
 .image-browser__search { padding:6px 8px; border:1px solid var(--browser-line); border-radius:7px; }
 .image-browser__search input { width:100%; min-width:0; padding:3px; border:0; background:transparent; }
@@ -64,7 +63,6 @@
 .image-browser__empty button { background:transparent; border:1px solid var(--browser-line); padding:8px; border-radius:7px; }
 .image-browser__footer { flex-shrink:0; padding:8px 16px 16px; border-top:1px solid var(--browser-line); }
 .image-browser__selection { display:flex; justify-content:space-between; align-items:center; min-height:26px; font-size:12px; color:var(--browser-muted); }
-.image-browser__selection button { display:grid; place-items:center; width:24px; height:24px; padding:0; border:0; background:transparent; }
 .image-browser__footer>div:last-child { display:flex; gap:8px; }
 .image-browser__footer>div:last-child button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:7px 12px; border:1px solid var(--browser-line); border-radius:7px; background:transparent; font-size:14px; font-weight:400; }
 .image-browser__footer .image-browser__add { background:#b3e5c6!important; color:#123320; border-color:#b3e5c6!important; }

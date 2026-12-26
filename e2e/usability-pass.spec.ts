@@ -265,7 +265,7 @@ test('thumbnail size is directly accessible and a wide dock preserves board spac
   expect((await records(page)).map(({ id, boardX, boardY }) => ({ id, boardX, boardY }))).toEqual(
     beforePositions,
   );
-  await page.screenshot({ path: 'output/ux-pass-2026-11-09/wide-browser.png' });
+  await page.screenshot({ path: test.info().outputPath('ux-pass-2026-11-09/wide-browser.png') });
   await page.getByRole('button', { name: 'Expand image browser', exact: true }).click();
   await page.getByRole('button', { name: 'Return to sorting board', exact: true }).click();
   await expect.poll(async () => Math.abs((await camera(page)).x - beforeResize.x)).toBeLessThan(2);
@@ -285,7 +285,7 @@ test('starter shows overflow and random preview quantity survives dismissal and 
   const starter = page.getByRole('region', { name: 'Start with random images', exact: true });
   await starter.getByRole('spinbutton').fill('8');
   await expect(starter.locator('.board-starter__more')).toHaveText('+5 more');
-  await page.screenshot({ path: 'output/ux-pass-2026-11-09/starter-overflow.png' });
+  await page.screenshot({ path: test.info().outputPath('ux-pass-2026-11-09/starter-overflow.png') });
   await starter.getByRole('button', { name: 'Add 8 images', exact: true }).click();
   await idle(page);
   await page.getByRole('button', { name: 'Preview 8 random images', exact: true }).click();

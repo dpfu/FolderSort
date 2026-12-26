@@ -1,11 +1,8 @@
-import { acceptRandomPreview } from './menuBar';
-import { acceptSuggestionPreview } from './menuBar';
-import { showImageBrowser } from './menuBar';
+import { acceptRandomPreview, acceptSuggestionPreview, showImageBrowser, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
-import { createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
 
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
 const browser = (page: Page) => page.getByRole('region', { name: 'Image browser', exact: true });

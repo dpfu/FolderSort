@@ -1,9 +1,8 @@
-import { saveProject } from './menuBar';
+import { saveProject, backToProject, openWorkspaceExport } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page, Locator } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
-import { backToProject, openWorkspaceExport } from './menuBar';
 
 const tile = (page: Page, name: string) => page.getByRole('region', { name: `Folder ${name}`, exact: true });
 const chooser = (page: Page) => page.getByRole('dialog', { name: 'Move folder', exact: true });

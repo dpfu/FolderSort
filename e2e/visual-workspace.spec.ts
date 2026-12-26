@@ -59,12 +59,12 @@ test('visual reference: clear hierarchy, quiet mixed-shape thumbnails and compac
   expect(await boardAssigned.evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
   await expect(browser.locator('.card img')).toHaveCount(12);
   await expect.poll(() => browser.locator('.card img').evaluateAll(elements => elements.every(element => (element as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  await page.screenshot({ path: '/tmp/foldersort-visual-spec-desktop.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-visual-spec-desktop.png') });
   await navigateOverview(page); await fitBoard(page);
   await expect(page.getByRole('region', { name: 'Folder Travel', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Folder Plants', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Folder Street', exact: true })).toBeVisible();
-  await page.screenshot({ path: '/tmp/foldersort-visual-spec-stashes.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-visual-spec-stashes.png') });
   await page.getByRole('button', { name: 'Open folder Travel', exact: true }).click();
   await page.getByRole('button', { name: 'Open folder Travel/Coast', exact: true }).click();
   await expect(nav.getByRole('button', { name: 'Back to Travel', exact: true })).toBeVisible();
@@ -82,7 +82,7 @@ test('visual reference: clear hierarchy, quiet mixed-shape thumbnails and compac
     await expect(page.locator('.workspace-actions')).not.toHaveAttribute('open', '');
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: '/tmp/foldersort-visual-spec-mobile.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-visual-spec-mobile.png') });
 });
 
 test('compact stash headers, count disclosures and folder feedback keep entry and rename clear', async ({ page }) => {
@@ -141,6 +141,6 @@ test('phone stash menus and slim entry rows respond to a single tap', async ({ b
     await expect(page.getByRole('region', { name: 'Folder Phone/Coast', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Back to Staging', exact: true }).tap();
     await expect(page.getByRole('region', { name: 'Folder Phone', exact: true })).toBeVisible();
-    await page.screenshot({ path: '/tmp/foldersort-compact-stash-phone.png' });
+    await page.screenshot({ path: test.info().outputPath('foldersort-compact-stash-phone.png') });
   } finally { await context.close(); }
 });

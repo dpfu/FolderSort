@@ -50,8 +50,6 @@
 .workspace-view-controls>.action-menu>summary,.workspace-view-controls>.workspace-fit { border:0; }
 .workspace-view-controls>.workspace-fit { border-left:1px solid var(--line); border-radius:0 6px 6px 0; }
 .workspace-selection .workspace-action-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.workspace-selection .is-primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
-.workspace-selection .is-primary:hover:not(:disabled) { background:var(--accent); filter:brightness(.96); }
 .workspace-index-slot { flex-shrink:0; width:32px; }
 .workspace-index-slot .content-index-badge { width:32px; }
 .sorting-workspace--shell .app-bar .undo-control .action-button { width:76px; gap:6px; }
@@ -75,9 +73,6 @@
 .workspace-rename button[type=submit] { background:var(--accent); color:var(--accent-ink); }
 .sorting-workspace--shell .cardPreview__imageInspect { opacity:0; }
 .sorting-workspace--shell .card:hover .cardPreview__imageInspect,.sorting-workspace--shell .card:focus-within .cardPreview__imageInspect { opacity:1; }
-.sorting-workspace--shell .sorting-workspace__content-index { position:static; max-width:100%; width:auto; padding:8px; margin:2px; border:0; background:transparent; box-sizing:border-box; }
-.sorting-workspace--shell .sorting-workspace__content-index>div { flex-wrap:wrap; gap:6px; }
-.sorting-workspace--shell .sorting-workspace__content-index small { display:none; }
 .sorting-workspace--browser .sorting-workspace__drag-ghost { z-index:45; }
 .sorting-workspace .card[data-arriving]::before { opacity:0; }
 .sorting-workspace .card[data-arriving] .card__surface { pointer-events:none; }

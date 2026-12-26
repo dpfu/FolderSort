@@ -1,6 +1,5 @@
-import { acceptSuggestionPreview } from './menuBar';
-import { fitBoard, openBoardActions, openWorkspaceExport, createBoardStash, navigateOverview, renameUntitledFolder } from './menuBar';
-import { addBrowserImages, choosePileOrder, openPileOptions } from './pileDock';
+import { acceptSuggestionPreview, fitBoard, openBoardActions, openWorkspaceExport, createBoardStash, navigateOverview, renameUntitledFolder } from './menuBar';
+import { addBrowserImages, choosePileOrder } from './pileDock';
 import type { Page, Locator } from '@playwright/test';
 import { test, expect } from './fixtures';
 import JSZip from 'jszip';
@@ -67,7 +66,7 @@ test('the compact Create stash capsule fills for the hold, keeps its label and c
  await expect(cue.locator('strong')).toHaveText('Create folder');
  const ready = (await cue.boundingBox())!; expect(ready.width).toBe(pending.width); expect(ready.height).toBe(pending.height); expect(ready.x).toBeCloseTo(pending.x, 0); expect(ready.y).toBeCloseTo(pending.y, 0);
  expect((await records(page)).stashes).toHaveLength(0);
- await page.screenshot({ path: 'output/production-stash-capsule.png' });
+ await page.screenshot({ path: test.info().outputPath('production-stash-capsule.png') });
  await page.mouse.up(); await nameStash(page, 'Capsule');
  await expect(page.getByRole('region', { name: 'Folder Capsule', exact: true }).locator('.stash-tile__open')).toContainText('2 images');
 });
@@ -119,7 +118,7 @@ test('phone taps can delete a newly named empty stash and undo it without anothe
   await page.getByRole('button', { name: 'Undo delete folder', exact: true }).tap();
   const tile = page.getByRole('region', { name: 'Folder Phone empty', exact: true }); await expect(tile).toBeVisible();
   await expect(tile.getByRole('button', { name: 'Delete empty folder Phone empty', exact: true })).toBeVisible();
-  await page.screenshot({ path: 'output/production-empty-stash-mobile.png' });
+  await page.screenshot({ path: test.info().outputPath('production-empty-stash-mobile.png') });
  } finally { await context.close(); }
 });
 
@@ -144,7 +143,7 @@ test('newest images stay on top and drag out of closed stashes into the board, o
  expect((await records(page)).images.find(image => image.path === 'image-2.png')).toMatchObject({ categoryId: (await records(page)).stashes.find(stash => stash.name === 'First').id, placement: 'board' });
  await expect(top(page, 'First', 2)).toBeVisible();
  await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace' }).click(); await expect(top(page, 'First', 2).locator('img')).toBeVisible();
- await page.screenshot({ path: '/tmp/foldersort-stash-top.png' });
+ await page.screenshot({ path: test.info().outputPath('foldersort-stash-top.png') });
 });
 
 test('nested stash images drag to their parent and Back takes opened contents out; layout remains after reload', async ({ page }) => {
@@ -169,7 +168,7 @@ test('nested stash images drag to their parent and Back takes opened contents ou
  const before = (await records(page)).images.filter(image => image.categoryId === parent.id);
  await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace' }).click(); await expect(page.locator('[data-current-location]')).toHaveText('Parent');
  expect((await records(page)).images.filter(image => image.categoryId === parent.id)).toEqual(before);
- await page.screenshot({ path: '/tmp/foldersort-stash-grid.png' });
+ await page.screenshot({ path: test.info().outputPath('foldersort-stash-grid.png') });
 });
 
 test('cancelled and same-stash drops keep membership and top order; top click opens the stash', async ({ page }) => {
@@ -230,7 +229,7 @@ test('touch can take the top image directly out of a stash on a phone', async ({
   await session.send('Input.synthesizeTapGesture', { x: undoBox.x + undoBox.width / 2, y: undoBox.y + undoBox.height / 2, duration: 60, gestureSourceType: 'touch' });
   await expect.poll(async () => (await records(page)).images.find(image => image.path === 'image-1.png')).toMatchObject({ categoryId: original.categoryId, stashOrder: original.stashOrder, boardScope: original.boardScope });
   await expect(page.locator('[data-current-location]')).toHaveText('Staging'); await expect(top(page, 'Touch pop', 1)).toBeVisible();
-  await page.screenshot({ path: '/tmp/foldersort-stash-touch-pop.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-stash-touch-pop.png') });
  } catch (cause) {
   console.log('Native touch failure', await page.evaluate(() => ({ events: (window as any).__touchEvents, location: document.querySelector('[data-current-location]')?.textContent, undo: document.querySelector('[data-action=undo]')?.outerHTML })));
   throw cause;
@@ -249,7 +248,7 @@ test('quick overlap stays free; hold previews a stash and commits only on releas
  const groupingBefore=(await records(page)).images;
  await dragTo(page,card(page,0),card(page,1),750);
  await expect(page.locator('.stash-group-preview.is-ready')).toBeVisible();expect((await records(page)).stashes).toHaveLength(0);
- await page.screenshot({path:'/tmp/foldersort-stash-hold.png'});await page.mouse.up();
+ await page.screenshot({path:test.info().outputPath('foldersort-stash-hold.png')});await page.mouse.up();
  await expect.poll(async()=> (await records(page)).stashes.length).toBe(1);await expect(page.getByRole('textbox',{name:'Folder name',exact:true})).toHaveCount(0);
  const saved=await records(page);expect(saved.images.filter(image=>image.categoryId===saved.stashes[0].id)).toHaveLength(2);
  await page.getByRole('button',{name:'Undo create folder'}).click();await expect.poll(async()=> (await records(page)).stashes.length).toBe(0);
@@ -291,7 +290,7 @@ test('creates two stashes, drops into one, navigates hierarchy, moves to Staging
  expect((await records(page)).images.find(i=>i.path==='image-0.png').categoryId).toBeNull();
  await page.getByRole('button',{name:'Undo image move'}).click();await expect(card(page,0)).toBeVisible();
  expect((await records(page)).images.find(i=>i.path==='image-0.png')).toMatchObject({boardX:before.boardX,boardY:before.boardY,boardScope:before.boardScope});
- await page.screenshot({path:'/tmp/foldersort-stash-open.png'});
+ await page.screenshot({path:test.info().outputPath('foldersort-stash-open.png')});
  await page.reload();await page.getByRole('button',{name:'Open sorting workspace'}).click();await expect(page.getByRole('navigation',{name:'Folder navigation'})).toContainText('Second');await expect(card(page,0)).toBeVisible();
  const download=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Export images (ZIP)'}).click();const zip=await JSZip.loadAsync(await fs.readFile(await (await download).path()));expect(Object.keys(zip.files).some(name=>name.endsWith('Second/image-0.png'))).toBe(true);
  const pngDownload=page.waitForEvent('download');await openWorkspaceExport(page);await page.getByRole('button',{name:'Current view (PNG)'}).click();expect((await pngDownload).suggestedFilename()).toMatch(/\.png$/);
@@ -304,7 +303,7 @@ test('mobile selection creates and moves stashes without dragging, with reachabl
  await expect(page.getByRole('button',{name:'Undo create folder'})).toBeInViewport({ratio:1});await page.getByRole('button',{name:'Open folder Mobile',exact:true}).click();
  await expect(page.getByRole('button',{name:'Back to Staging'})).toBeInViewport();await card(page,0).click();await page.getByRole('button',{name:'Move to folder…'}).click();
  const chooser=page.getByRole('dialog',{name:'Move to folder',exact:true});await expect(chooser.getByRole('searchbox',{name:'Find folders'})).toBeFocused();await page.keyboard.press('Escape');await expect(chooser).toHaveCount(0);await page.getByRole('button',{name:'Move to folder…'}).click();await chooser.getByRole('button',{name:/Staging Working board/}).click();await expect(page.getByRole('button',{name:'Undo image move'})).toBeInViewport({ratio:1});await page.getByRole('button',{name:'Undo image move'}).click();
- await page.screenshot({path:'/tmp/foldersort-stash-mobile.png'});
+ await page.screenshot({path:test.info().outputPath('foldersort-stash-mobile.png')});
 });
 
 test('a selected batch groups together and the stash handle moves only its overview tile',async({page})=>{
@@ -342,9 +341,9 @@ test('touch dragging can hold to group images without a mouse hover',async({brow
   expect(fingerOverlap).toBe(0);
   expect(cue.y).toBeGreaterThanOrEqual(8);
   if (to.y - 56 - cue.height >= 8) expect(cue.y + cue.height).toBeLessThanOrEqual(to.y - 55);
-  await page.screenshot({ path: '/tmp/foldersort-stash-touch-cue.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-stash-touch-cue.png') });
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await expect.poll(async()=> (await records(page)).stashes.length).toBe(1);await nameStash(page,'Touch');
-  await expect(page.getByRole('button',{name:'Undo create folder'})).toBeInViewport({ratio:1});await page.screenshot({path:'/tmp/foldersort-stash-touch.png'});
+  await expect(page.getByRole('button',{name:'Undo create folder'})).toBeInViewport({ratio:1});await page.screenshot({path:test.info().outputPath('foldersort-stash-touch.png')});
  }finally{await context.close()}
 });
 

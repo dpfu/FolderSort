@@ -100,7 +100,7 @@ test('selected board photos follow the pointer together before release and commi
     expect(await records(page)).toEqual(original);
   }
   const preview = (await card(page, 0).boundingBox())!;
-  await page.screenshot({ path: '/tmp/foldersort-group-drag-preview.png' });
+  await page.screenshot({ path: test.info().outputPath('foldersort-group-drag-preview.png') });
   await page.mouse.up(); await frames(page);
   const after = (await card(page, 0).boundingBox())!;
   expect(Math.max(Math.abs(after.x - preview.x), Math.abs(after.y - preview.y))).toBeLessThan(1.5);

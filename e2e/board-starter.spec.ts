@@ -1,11 +1,8 @@
-import { acceptRandomPreview } from './menuBar';
-import { acceptSuggestionPreview } from './menuBar';
-import { showImageBrowser } from './menuBar';
+import { acceptRandomPreview, acceptSuggestionPreview, showImageBrowser, backToProject, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
-import { backToProject, createBoardStash, navigateOverview, openWorkspaceExport } from './menuBar';
 
 const starter = (page: Page) => page.getByRole('region', { name: 'Start with random images', exact: true });
 const board = (page: Page) => page.getByRole('region', { name: 'Sorting board area', exact: true });
@@ -29,7 +26,7 @@ for (const width of [1440, 390]) test(`one-time starter deals a distinct batch a
   const pane = (await board(page).boundingBox())!, cue = (await starter(page).boundingBox())!;
   expect(Math.abs(cue.x + cue.width/2 - pane.x - pane.width/2)).toBeLessThan(2); expect(Math.abs(cue.y + cue.height/2 - pane.y - pane.height/2)).toBeLessThan(2);
   await expect(starter(page).locator('.board-starter__fan img')).toHaveCount(3);
-  await page.screenshot({ path: `/tmp/foldersort-starter-${width === 390 ? 'mobile' : 'desktop'}.png` });
+  await page.screenshot({ path: test.info().outputPath(`foldersort-starter-${width === 390 ? 'mobile' : 'desktop'}.png`) });
   await starter(page).getByRole('button', { name: 'Add 3 images', exact: true }).click();
   await expect(starter(page)).toHaveCount(0); await idle(page); await expect(board(page).locator('.card')).toHaveCount(3);
   let images = await records(page); expect(images.filter(image => image.rootOnBoard)).toHaveLength(3); expect(images.every(image => image.categoryId === null)).toBe(true);
