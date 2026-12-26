@@ -2,7 +2,7 @@
   "name": "folder-sort",
   "private": true,
   "description": "Local image folder sorting with nested stashes and folder export.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:upgrade": "node scripts/check-upgrade.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test --project=chromium",
     "test:e2e:headed": "playwright test --project=chromium --headed",

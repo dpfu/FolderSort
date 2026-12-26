@@ -1,3 +1,4 @@
+import pkg from '../package.json' with { type: 'json' };
 import { test as storageTest } from './persistentFixtures';
 import { saveProject } from './menuBar';
 import { acceptSuggestionPreview } from './menuBar';
@@ -535,7 +536,9 @@ test('starts from a folder, keeps nested categories, and exports a renamed categ
     await fs.writeFile(path.join(source, 'root.png'), tinyPng);
 
     await page.goto('/');
-    await page.locator('.project-help summary').click(); await expect(page.getByRole('region', { name: 'How Folder Sort works' })).toContainText('Bring unsorted images onto Staging to compare them');
+    await page.locator('.project-help summary').click();
+    await expect(page.locator('.project-help')).toContainText('Folder Sort ' + pkg.version);
+    await expect(page.getByRole('region', { name: 'How Folder Sort works' })).toContainText('Bring unsorted images onto Staging to compare them');
     await page.locator('input[webkitdirectory]').first().setInputFiles(source);
     const prompt = page.getByRole('dialog', { name: 'Choose starting folders' });
     await expect(prompt).toContainText('2 images total. 1 image is in 1 subfolder; 1 is in the main folder.');
@@ -898,6 +901,7 @@ test('workspace tools dismiss accessibly and sorted export keeps originals and C
   await page.getByRole('button', { name: 'Return to sorting board' }).click();
   await expect(page.getByRole('button', { name: /^(Move matches here|Add matches|Find similar)$/ })).toHaveCount(0);
   await openBoardActions(page, 'Help');
+  await expect(page.locator('.workspace-help')).toContainText('Folder Sort ' + pkg.version);
   await page.getByRole('button', { name: 'Back to board actions', exact: true }).focus();
   await page.keyboard.press('Escape');
   await expect(page.locator('.workspace-actions > summary')).toBeFocused();

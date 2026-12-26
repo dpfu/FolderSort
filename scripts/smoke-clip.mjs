@@ -35,13 +35,16 @@ try {
           const blank = await new Promise(resolve => canvas.toBlob(resolve));
           const cat = await client.analyze('cat', photo);
           await client.analyze('blank', blank);
-          const matches = await client.search(['blank', 'cat'], 'cats', 2);
+          await client.cache([{ id: 'copy', clip: cat }]);
+          const matches = await client.similar(['blank', 'copy'], ['cat'], 2);
+          const order = await client.folderOrder(['blank', 'copy'], ['cat']);
           const names = await client.labels(['cat'], FOLDER_LABELS, 3);
-          const repeat = await client.search(['blank', 'cat'], 'cats', 2);
-          return { matches, names, repeat, imageCacheKey: cat.model, seconds: Math.round((performance.now() - started) / 1000) };
+          const repeat = await client.similar(['blank', 'copy'], ['cat'], 2);
+          return { matches, order, names, repeat, imageCacheKey: cat.model, seconds: Math.round((performance.now() - started) / 1000) };
         } finally { client.dispose(); }
       }, image);
-      assert.equal(result.matches[0].id, 'cat');
+      assert.equal(result.matches[0].id, 'copy');
+      assert.deepEqual(result.order, ['copy', 'blank']);
       assert.equal(result.names[0].label, 'Cats');
       assert.deepEqual(result.repeat, result.matches);
       assert(weights.has('text_model_quantized.onnx'));

@@ -1,3 +1,4 @@
+import { version } from '../package.json';
 import { PreviewIssues } from './PreviewChecks';
 import { useAsyncTask } from './useAsyncTask';
 import * as React from 'react';
@@ -113,6 +114,7 @@ export default function ProjectScreen(props: Props) {
       </section>
     </details>
     <details className="project-help"><summary><CircleHelp size={17} />Help</summary><section aria-label="How Folder Sort works">
+      <p><strong>Folder Sort {version}</strong></p>
       <p>Bring unsorted images onto Staging to compare them, then move them into folders. Remove from staging returns images to the waiting queue. Folders can contain images and subfolders.</p>
       <p>Hold one image over another to create a folder, or select images and choose New folder. Use Move to folder to choose an existing destination.</p>
       <p>Save project downloads a .sortboard file with your images, folders, board positions, views and shortcuts. Open project restores it; existing project backup ZIPs also work. Export saves original images in matching folders, plus a CSV.</p>
