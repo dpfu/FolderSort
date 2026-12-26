@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.2 / Unreleased
+## 0.3.2 / 26 December 2026
 
 - Keep Undo in sync with completed folder edits and image deletions if the view fails to reload. A failed write still leaves the last Undo available. If a change was saved but the view could not refresh, reload before continuing.
 - Reject conflicting folder names during concurrent renames. Stop an import if its destination has disappeared. Undoing folder creation now leaves images moved elsewhere in place and reports the conflict. Continue to edit each project in one tab.

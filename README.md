@@ -6,7 +6,7 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.3.2 (local candidate)** keeps Undo aligned with saved changes and follows the displayed order when reviewing images from the browser. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.3.2** keeps Undo aligned with saved changes and follows the displayed order when reviewing images from the browser. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
 
 ## Move a selection on the board
 
