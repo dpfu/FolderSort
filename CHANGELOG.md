@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 / Unreleased
+## 0.3.1 / 26 December 2026
 
 - Open one project folder at a time. Folder Sort rejects ambiguous selections and duplicate files before import and looks for originals only inside the chosen backup. If an earlier import mixed two backups, reopen the correct source separately.
 - Keep existing top-level `_unassigned` folders readable, including their descendants. Rename a nested folder with this reserved name before moving it to Staging.
