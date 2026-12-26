@@ -33,6 +33,12 @@ async function records(page: Page) {
     const [projects, folders, images] = await Promise.all([read('projects'), read('categories'), read('images')]); db.close(); return { projects, folders, images };
   });
 }
+async function checkedFixtureRecords(page: Page) {
+  // Let the background preview check finish before comparing every stored field.
+  await expect.poll(async () => (await records(page)).images.filter(image => image.previewChecked).length)
+    .toBe(originals.length);
+  return records(page);
+}
 async function downloadProject(page: Page) {
   const downloading = page.waitForEvent('download'); await saveProject(page);
   const download = await downloading; expect(download.suggestedFilename()).toBe('Portable-study.sortboard');
@@ -105,7 +111,8 @@ test('save and reopen in a fresh browser preserves originals, positions, views a
 });
 
 test('bad files and mistaken image exports leave the open project and storage intact', async ({ page }) => {
-  await page.goto('/'); await openFile(page, await file()); const before = await records(page);
+  await page.goto('/'); await openFile(page, await file());
+  const before = await checkedFixtureRecords(page);
   const keys = await page.evaluate(() => Object.keys(localStorage).sort());
   const cases: Array<{ zip?: JSZip; buffer?: Buffer; message: string }> = [
     { buffer: Buffer.from('broken file'), message: 'Could not open this project file' },
@@ -135,7 +142,7 @@ test('a saved project can be dropped into intake without overwriting the current
 
 test('a missing original prevents an incomplete save and allows a successful retry', async ({ page }) => {
   await page.goto('/'); await openFile(page, await file());
-  const before = await records(page), image = before.images.find(image => image.path === 'image-0.svg');
+  const before = await checkedFixtureRecords(page), image = before.images.find(image => image.path === 'image-0.svg');
   const downloads: string[] = []; page.on('download', download => downloads.push(download.suggestedFilename()));
   await page.evaluate(async id => {
     const db = await new Promise<IDBDatabase>(resolve => { const request = indexedDB.open('sortboard-image-library-minimal', 2); request.onsuccess = () => resolve(request.result); });
