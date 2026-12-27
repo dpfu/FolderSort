@@ -2,7 +2,7 @@
   "name": "folder-sort",
   "private": true,
   "description": "Local image folder sorting with nested stashes and folder export.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "license": "MIT",
   "type": "module",
   "engines": {

@@ -14,7 +14,7 @@ The application version comes from `package.json` and appears in Help on the pro
 2. **Saved files are portable copies.** Keep older imports working where practical. Validate before committing a restore. Unsupported or corrupt files must leave current projects intact. Reopening a file creates fresh local IDs.
 3. **Research outputs can evolve.** Document changed fields and their meaning in the README and changelog. Keep a single assignments CSV. Compare IDs only within the same local project.
 
-Number each format independently. In 0.4.1 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
+Number each format independently. In 0.4.2 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
 
 ## Prepare and verify locally
 
@@ -35,7 +35,7 @@ npx playwright test e2e/path-recovery.spec.ts e2e/transfer-integrity.spec.ts e2e
 Read the live manifest and confirm the full revision against the intended baseline. Replace the example below when Pages changes. Build with the production base path **after** the root-path browser tests.
 
 ```sh
-baseline=6a6ebcdb1a452982c31224005e720ba63b5d7415
+baseline=1adb89ea3e47a50b8acc744952af55cef8f94b09
 npm run build -- --base /FolderSort/
 npm run test:upgrade -- "$baseline"
 ```
@@ -44,12 +44,15 @@ The upgrade test downloads the published manifest and checks the revision, file 
 
 The old app imports two synthetic projects and moves a folder tile. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, image and folder positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
 
-For 0.4.1, use disposable profiles and synthetic originals. Run the new workflows in all three engines.
+For 0.4.2, use disposable profiles and synthetic originals. Run the new workflows in all three engines.
 
 ```sh
 npx playwright test e2e/in-place-add.spec.ts e2e/sorting-paths.spec.ts e2e/board-starter.spec.ts e2e/board-suggestions.spec.ts
 ```
 
+- Skip the first photo in each of six batches of three. Check the same starting column each time, twelve placements, then ten after Undo and reload. Repeat with a manually moved preview and with related suggestions.
+- At 1280 by 800 and 100% zoom, change the random sample count from 3 to 12 to 24 and back to 3. Expect the original scale, coordinates and retained choices. Repeat with manual zoom and pan and check that the camera respects both.
+- Drag **Move sample** across the left edge threshold in both directions. Check that the handle stays under the pointer while there is room. Check touch cancellation and keyboard movement.
 - Place six batches of three. Check eighteen distinct positions and stable zoom after the first two batches. Undo and reload should retain the first fifteen. Check a laptop and a landscape tablet. Rotate with the preview open. The camera may move, but the proposed coordinates must remain unchanged.
 - Drag a sample, skip a photo, and place the remainder. Check that the next row follows that location. Pan and use **Bring sample here**. Check collisions with earlier images and folder tiles, cancellation, manual zoom and keyboard movement.
 - Try all three starting actions, cancel before adding, then reopen each action on Staging. Verify filters, original positions and the absence of a repeated welcome after Undo and reload.

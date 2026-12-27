@@ -232,3 +232,92 @@ test('rotating a tablet keeps the preview reachable at the same board coordinate
   const saved = await records(page);
   for (const {id,x,y} of original) expect(saved.find(row => row.id === id)).toMatchObject({boardX:x,boardY:y});
 });
+
+test('skipping the first image keeps the chosen column across rows and Undo', async ({ page }) => {
+  await seed(page);
+  await preview(page);
+  await button(page, 'Move sample').press('Shift+ArrowRight');
+  const [origin] = await samplePoints(page);
+  for (let i = 0; i < 3; i++) {
+    if (i) await preview(page);
+    const [first, ...rest] = await samplePoints(page);
+    expect(first).toMatchObject({ x: origin.x, y: origin.y + i * 228 });
+    await previews(page).first().getByRole('checkbox').press('Space');
+    await expect(button(page, 'Place 2 here')).toBeEnabled();
+    await accept(page);
+    const saved = await records(page);
+    expect(saved.find(row => row.id === first.id)?.rootOnBoard).toBe(false);
+    for (const { id, x, y } of rest) expect(saved.find(row => row.id === id)).toMatchObject({ boardX: x, boardY: y });
+  }
+  await button(page, 'Undo add images').click(); await idle(page);
+  await preview(page);
+  expect((await samplePoints(page))[0]).toMatchObject({ x: origin.x, y: origin.y + 456 });
+});
+
+test('shrinking a large draft restores the opening scale, order and exclusions', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seed(page);
+  const before = await records(page);
+  await preview(page);
+  const initial = await samplePoints(page);
+  const count = page.getByRole('combobox', { name: 'Number of preview images' });
+  const width = async () => (await previews(page).first().boundingBox())!.width;
+  await expect.poll(width).toBeCloseTo(172, 1);
+  await count.selectOption('12');
+  await previews(page).nth(1).getByRole('checkbox').uncheck();
+  await count.selectOption('24');
+  await expect(button(page, 'Review 24')).toBeEnabled();
+  await expect.poll(width).toBeLessThan(80);
+  await count.selectOption('3');
+  await expect(button(page, 'Place 2 here')).toBeEnabled();
+  await expect.poll(width).toBeCloseTo(172, 1);
+  expect(await samplePoints(page)).toEqual(initial);
+  await expect(previews(page).nth(1).getByRole('checkbox')).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  expect(await records(page)).toEqual(before);
+});
+
+test('manual zoom during a large preview takes precedence over automatic framing', async ({ page }) => {
+  await seed(page); await preview(page);
+  const count = page.getByRole('combobox', { name: 'Number of preview images' });
+  await count.selectOption('24');
+  await expect(previews(page)).toHaveCount(24);
+  const automatic = await camera(page);
+  const menu = page.locator('.workspace-zoom-menu');
+  await menu.locator('summary').click();
+  await menu.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await expect.poll(async () => (await camera(page)).transform).not.toBe(automatic.transform);
+  const manual = await camera(page);
+  await count.selectOption('3');
+  await expect(previews(page)).toHaveCount(3);
+  expect(await camera(page)).toEqual(manual);
+  await page.keyboard.press('Escape');
+  await expect(previews(page)).toHaveCount(0);
+  expect(await camera(page)).toEqual(manual);
+});
+
+test('the sample handle stays under the pointer when crossing the left docking threshold', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seed(page); await preview(page);
+  const root = page.getByTestId('board-root'), grip = button(page, 'Move sample');
+  const left = (await root.boundingBox())!.x;
+  const tile = previews(page).first();
+  const x = (await tile.boundingBox())!.x;
+  await root.evaluate((el, dx) => el.scrollBy(dx, 0), x - left - 175);
+  await expect.poll(async () => (await tile.boundingBox())!.x).toBeCloseTo(left + 175, 0);
+  const start = (await grip.boundingBox())!;
+  const px = start.x + start.width / 2, py = start.y + start.height / 2;
+  await page.mouse.move(px, py); await page.mouse.down();
+  for (const dx of [-40, -60, 0, -60]) {
+    await page.mouse.move(px + dx, py, { steps: 4 });
+    await expect.poll(async () => (await tile.boundingBox())!.x).toBeCloseTo(left + 175 + dx, 0);
+    const box = (await grip.boundingBox())!;
+    expect(box.y).toBeCloseTo(start.y, 0);
+    expect(px + dx).toBeGreaterThan(box.x);
+    expect(px + dx).toBeLessThan(box.x + box.width);
+  }
+  await page.mouse.up();
+  await expect.poll(async () => (await grip.boundingBox())!.y).toBeLessThan(start.y);
+  await expect(button(page, 'Place 3 here')).toBeEnabled();
+  expect((await records(page)).filter(row => row.rootOnBoard)).toHaveLength(0);
+});

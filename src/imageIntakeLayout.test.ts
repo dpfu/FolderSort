@@ -10,12 +10,10 @@ it('keeps related-preview slots fixed when quantity grows, even beyond the viewp
   expect(origin).toEqual({ x: 1800, y: 900 });
 });
 
-it('continues below accepted positions and skips batches that Undo removed', () => {
-  const reference = { x: 80, y: 100 }, first = placeAnchoredBatch(['a', 'b', 'c'], { x: 400, y: 160 });
-  const second = placeAnchoredBatch(['d'], { x: 500, y: 500 });
-  expect(nextSuggestionOrigin(reference, first)).toEqual({ x: 400, y: 356 });
-  expect(nextSuggestionOrigin(reference, second)).toEqual({ x: 500, y: 696 });
-  expect(nextSuggestionOrigin(reference, [])).toEqual({ x: 316, y: 100 });
+it('uses the preview column for subsequent suggestions and the reference for the first batch', () => {
+  const reference = { x: 80, y: 100 };
+  expect(nextSuggestionOrigin(reference, { left: 400, bottom: 332 })).toEqual({ x: 400, y: 356 });
+  expect(nextSuggestionOrigin(reference)).toEqual({ x: 316, y: 100 });
 });
 
 it('keeps a small group beside its reference with integer positions ready to save', () => {

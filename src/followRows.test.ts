@@ -6,14 +6,28 @@ const first = placeAnchoredBatch(['a','b','c'], {x: 400, y: 200});
 const next = placeAnchoredBatch(['d','e','f'], {x: 400, y: 428});
 
 it('follows translated groups and ignores an undone sample or a single detached member', () => {
+  const row = { left: 400, moves: first };
   const moved = translateSlots(first, {x:355,y:250});
   const positions = new Map(moved.map(p => [p.id, p]));
-  expect(previousRow([first, next], positions)).toEqual(moved);
+  expect(previousRow([row, {left:400, moves:next}], positions)).toEqual({left:355, bottom:422, points:moved});
   positions.clear();
   first.forEach(p => positions.set(p.id, p));
   positions.set('c', {...first[2], x:7420});
-  expect(previousRow([first], positions)).toEqual(first.slice(0,2));
-  expect(previousRow([first], new Map())).toEqual([]);
+  expect(previousRow([row], positions)?.points).toEqual(first.slice(0,2));
+  expect(previousRow([row], new Map())).toBeUndefined();
+});
+
+it('keeps the first column after a skip, including when the retained group moves', () => {
+  const moves = first.slice(1);
+  const history = [{ left: first[0].x, moves }];
+  const positions = new Map(moves.map(p => [p.id, p]));
+  expect(previousRow(history, positions)).toEqual({ left: 400, bottom: 372, points: moves });
+  const shifted = translateSlots(moves, { x: moves[0].x + 80, y: 210 });
+  shifted.forEach(p => positions.set(p.id, p));
+  expect(previousRow(history, positions)).toEqual({ left: 480, bottom: 382, points: shifted });
+  positions.delete('c');
+  positions.set('b', { ...moves[0], x: 10 });
+  expect(previousRow(history, positions)?.left).toBe(0);
 });
 
 it('moves a sample around a folder as one block and keeps the chosen column', () => {

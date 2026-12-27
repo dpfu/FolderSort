@@ -31,7 +31,8 @@ export function useFollowRows({ board, pane, zoom, onFrame }: PreviewCamera, dra
     if (!sameView(view, state.expected)) { session.current = undefined; return; }
     const bounds = previewBounds(region), box = region.getBoundingClientRect();
     const intake = region.querySelector('.staging-intake, .staging-preview')?.getBoundingClientRect();
-    const next = rowCamera(view, { width: box.width, height: box.height, right: box.right - bounds.right,
+    // A large draft can temporarily reduce the scale. Fit each new size up to the opening zoom.
+    const next = rowCamera({ ...view, zoom: state.before.zoom }, { width: box.width, height: box.height, right: box.right - bounds.right,
       top: inset(), bottom: Math.max(0, intake ? box.bottom - intake.top : 0) }, points, state.previous);
     if (!sameView(next, view)) { state.expected = next; onFrame(next); }
   };

@@ -54,6 +54,7 @@ import { shuffled, useBrowserOrder } from './useBrowserOrder';
 import { useBoardNavigation } from './useBoardNavigation';
 import { useStashNavigationMotion } from './useStashNavigationMotion';
 import { fitBoardView, revealBoardItem, MIN_BOARD_ZOOM } from './stashView';
+import type { PlacedRow } from './followRows';
 import { useImageIntake, type BoardMove } from './useImageIntake';
 import { useBoardReveal } from './useBoardReveal';
 import BoardStarter from './BoardStarter';
@@ -138,7 +139,7 @@ export default function SortingWorkspace({
   const [intakeHost, setIntakeHost] = React.useState<HTMLDivElement | null>(null);
   const [collection, setCollection] = React.useState<CollectionView>();
   const [randomDraft, setRandomDraft] = React.useState<{ ids: string[]; serial: number } | null>(null);
-  const sampleHistory = React.useRef<BoardMove[][]>([]);
+  const sampleHistory = React.useRef<PlacedRow[]>([]);
   const randomSerial = React.useRef(0);
   const navigationSceneRef = React.useRef<HTMLDivElement>(null);
   const navigationMotion = useStashNavigationMotion(boardPaneRef, navigationSceneRef, workspaceRef);
@@ -216,7 +217,7 @@ export default function SortingWorkspace({
     rootIntake.dismiss(); clearFolders(); selectionOrigin.current = 'browser'; setSelectedIds(new Set(ids)); setSelectedId(ids.at(-1) || null);
   });
   const [similarPreviewIds, setSimilarPreviewIds] = React.useState<string[]>([]);
-  const suggestionBatches = React.useRef(new Map<string, BoardMove[][]>());
+  const suggestionBatches = React.useRef(new Map<string, PlacedRow[]>());
   const previewThumbnails = React.useCallback((ids: string[]) => setSimilarPreviewIds(current => current.join(',') === ids.join(',') ? current : ids), []);
   const [analysisNotice, setAnalysisNotice] = useTimedValue('', 7000);
   const imagesRef = React.useRef(images);
@@ -730,7 +731,8 @@ export default function SortingWorkspace({
     const sample = first ? new Set(starterSample) : undefined;
     setRandomDraft({ ids: sample ? [...sample, ...shuffled(ids.filter(id => !sample.has(id)))] : shuffled(ids), serial: ++randomSerial.current });
   };
-  const acceptRandomPreview = (moves: BoardMove[]): BoardEdit => {
+  const acceptRandomPreview = (row: PlacedRow): BoardEdit => {
+    const { moves } = row;
     if (busy || saving || scopeId !== null || !moves.length) return { status: 'unchanged' };
     const current = new Map(imagesRef.current.map(image => [image.id, image]));
     if (new Set(moves.map(move => move.id)).size !== moves.length || moves.some(move => {
@@ -738,7 +740,7 @@ export default function SortingWorkspace({
     })) return { status: 'unchanged' };
     const edit = onPlaceOnBoard(moves);
     if (edit.status !== 'accepted') return edit;
-    sampleHistory.current.push(moves);
+    sampleHistory.current.push(row);
     framedFolders.add('root'); intake.settle(moves); raiseIncoming(moves.map(move => move.id));
     clearFolders(); setSelectedIds(new Set(moves.map(move => move.id))); setSelectedId(moves.at(-1)!.id);
     setAnalysisNotice(`Added ${moves.length} ${moves.length === 1 ? 'image' : 'images'} to Staging.`);

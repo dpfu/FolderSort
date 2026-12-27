@@ -12,8 +12,8 @@ export function placeAnchoredBatch(ids: string[], origin: { x: number; y: number
     y: Math.floor(index / columns) * (SIZE + GAP) })), origin);
 }
 
-export function nextSuggestionOrigin(reference: { x: number; y: number }, last: { x: number; y: number }[]) {
-  return last.length ? { x: Math.min(...last.map(move => move.x)), y: Math.max(...last.map(move => move.y)) + SIZE + 24 }
+export function nextSuggestionOrigin(reference: { x: number; y: number }, last?: { left: number; bottom: number }) {
+  return last ? { x: last.left, y: last.bottom + 24 }
     : { x: reference.x + SIZE + SUGGESTION_GAP, y: reference.y };
 }
 

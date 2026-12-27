@@ -16,17 +16,21 @@ export function translateSlots<T extends Point>(points: T[], target: Point): T[]
   return points.map(p => ({ ...p, x: p.x + delta.x, y: p.y + delta.y }));
 }
 
-// Follow a group moved together. A split or fully undone group is no longer an anchor.
-export function previousRow(history: BoardMove[][], positions: ReadonlyMap<string, Point>) {
+// Keep the preview column separate from the images actually placed on the board.
+export type PlacedRow = { left: number; moves: BoardMove[] };
+
+export function previousRow(history: PlacedRow[], positions: ReadonlyMap<string, Point>) {
   for (let i = history.length - 1; i >= 0; i--) {
-    const retained = history[i].filter(item => positions.has(item.id));
+    const { left, moves } = history[i];
+    const retained = moves.filter(item => positions.has(item.id));
     if (!retained.length) continue;
     const current = retained.map(item => positions.get(item.id)!);
     const dx = current[0].x - retained[0].x, dy = current[0].y - retained[0].y;
-    if (retained.every((p, index) => current[index].x === p.x + dx && current[index].y === p.y + dy)) return current;
-    return current.filter((p, index) => p.x === retained[index].x && p.y === retained[index].y);
+    const together = retained.every((p, index) => current[index].x === p.x + dx && current[index].y === p.y + dy);
+    const points = together ? current : current.filter((p, index) => p.x === retained[index].x && p.y === retained[index].y);
+    if (!points.length) return;
+    return { left: Math.max(0, left + (together ? dx : 0)), bottom: Math.max(...points.map(p => p.y)) + size, points };
   }
-  return [];
 }
 
 export function overlaps(point: Point, other: BoardBounds) {

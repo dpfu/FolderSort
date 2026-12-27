@@ -40,6 +40,10 @@ Validate both manual and assisted passes on the same collection. Include edge po
 
 **Released 27 December 2026.** Random samples follow the previous batch down the board during the current session. Move the preview before confirming to start a new row elsewhere. The camera follows the latest rows while preserving manual navigation and existing image positions. Reloading preserves placed images and starts a fresh sequence.
 
+## 0.4.2 / Keep placement predictable
+
+**Local candidate.** Keep rows aligned through repeated exclusions. Restore the opening scale when a smaller preview fits and preserve manual navigation. Keep the handle under the pointer during a drag. Test the same sequence on a laptop and a landscape tablet, including a change of orientation. Row history still lasts for one workspace session.
+
 ## Toward 1.0 / Research questions
 
 These are topics for trials. Their sequence and release numbers remain open.

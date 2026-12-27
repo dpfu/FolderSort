@@ -6,15 +6,15 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.4.1** introduces Follow rows for sample placement. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.4.2 (local candidate)** keeps sample rows aligned when you skip an image or move a preview. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
 
 ## Start or continue sorting
 
 An empty project offers **Random sample**, **Choose an image** and **Browse all**. You can also skip this screen. Use **Add images** at the bottom of Staging to return to any of these actions. Opening a collection or selecting an example leaves the project unchanged until you add images.
 
-**Follow rows** places the next random preview below the last sample during the current workspace session. Drag **Move sample** to position the group, or focus it and use the arrow keys. Hold Shift for larger steps. Use **Place 3 here** to confirm three images, or **Review** to check a compact preview. Unchecked images stay available for future samples.
+**Follow rows** places the next random preview below the last sample during the current workspace session. Drag **Move sample** to position the group, or focus it and use the arrow keys. Hold Shift for larger steps. Use **Place 3 here** to confirm three images, or **Review** to check a compact preview. Unchecked images stay available for future samples. Skipping the first image preserves the starting column of the next row.
 
-The camera pans first and zooms out when necessary to show the previous sample and the new preview. You can pan to another part of the board and choose **Bring sample here**. If the sample overlaps existing work, move it or choose **Move below**. Escape cancels the preview and restores the earlier view unless you navigated manually. One Undo reverses the addition.
+The camera pans first and zooms out when necessary to show the previous sample and the new preview. If you reduce the quantity, the preview can return to its original scale. Manual zoom and pan take priority. You can pan to another part of the board and choose **Bring sample here**. If the sample overlaps existing work, move it or choose **Move below**. Escape cancels the preview and restores the earlier view unless you navigated manually. One Undo reverses the addition.
 
 Select one image and press **+**, or select several images on the same board and choose **Find similar**. Color works without a model. Subject requires CLIP. Each candidate is ranked by its closest selected example. The first group starts beside the example. Further groups follow the last batch for the same selection. If the previews cannot all be inspected together, choose **Review** to see a scrollable list. Uncheck any image to skip it for this batch only. **Add** places the included images. One **Undo** reverses the batch.
 

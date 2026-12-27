@@ -8,7 +8,7 @@ import { capturePreviewFrameExit } from './previewFrame';
 import { previewBounds } from './previewView';
 import SampleGrip from './SampleGrip';
 import { useFollowRows, type PreviewCamera } from './useFollowRows';
-import { clearRow, footprint, overlaps, previousRow, translateSlots } from './followRows';
+import { clearRow, footprint, overlaps, previousRow, translateSlots, type PlacedRow } from './followRows';
 import type { BoardBounds } from './pileLayout';
 import { placeAnchoredBatch, readIntakeView } from './imageIntakeLayout';
 import { MAX_RANDOM_BATCH } from './useRootIntake';
@@ -16,17 +16,16 @@ import { shuffled } from './useBrowserOrder';
 import { useStableCallback } from './useStableCallback';
 import { usePreviewSession } from './usePreviewSession';
 import { consumePreview, emptyPreviewBatch, previewLocation, previewMoves, reconcilePreview, resizePreview, togglePreview, type PreviewPlace, type PreviewPlacementActions } from './previewBatch';
-import type { BoardMove } from './useImageIntake';
 import type { LibraryImage } from './libraryStore';
 import type { ImageThumbnailCache } from './imageThumbnails';
 import './staging-intake.css';
 
 type Point = { x: number; y: number };
 export default function RandomImageAdd({ candidateIds, count, board, pane, zoom, onFrame, groups, history, host, images, thumbnails, urls, disabled, positions, groupLayoutKey, onCount, onAccept, onClose, onPlace, onHover, onPlaceInto, onViewPreview, onMovePreview }: PreviewPlacementActions & PreviewCamera & {
-  candidateIds: string[]; count: number; groups: BoardBounds[]; history: BoardMove[][];
+  candidateIds: string[]; count: number; groups: BoardBounds[]; history: PlacedRow[];
   host: HTMLElement | null; images: Map<string, LibraryImage>; thumbnails: ImageThumbnailCache; urls: Map<string, string>;
   disabled: boolean; positions: ReadonlyMap<string, Point>; groupLayoutKey: string; onCount: (count: number) => void;
-  onAccept: (moves: BoardMove[]) => BoardEdit; onClose: (restoreFocus?: boolean) => void; onPlace: PreviewPlace; onHover: (point: Point | null) => void;
+  onAccept: (row: PlacedRow) => BoardEdit; onClose: (restoreFocus?: boolean) => void; onPlace: PreviewPlace; onHover: (point: Point | null) => void;
 }) {
   const current = React.useRef({ images, onAccept, onClose, onPlace, disabled }); current.current = { images, onAccept, onClose, onPlace, disabled };
   const controls = React.useRef<HTMLElement>(null), previews = React.useRef<HTMLDivElement>(null);
@@ -62,13 +61,12 @@ export default function RandomImageAdd({ candidateIds, count, board, pane, zoom,
     const grid = placeAnchoredBatch(Array.from({ length: amount }, (_, i) => String(i)), { x: 0, y: 0 });
     const origin = slots[0];
     const rect = footprint(grid);
-    const previous = previousRow(history, positions);
-    if (!slots.length) camera.begin(previous);
-    const last = previous.length ? footprint(previous) : undefined;
+    const last = previousRow(history, positions);
+    if (!slots.length) camera.begin(last?.points ?? []);
     // Reserve room for the unscaled handle between rows, even on a phone.
     const width = previewBounds(pane.current).width;
     const gap = Math.ceil(56 / Math.max(.4, Math.min(1, (width - 32) / rect.width)));
-    const start = last ? { x: last.x, y: last.y + last.height + gap } : {
+    const start = last ? { x: last.left, y: last.bottom + gap } : {
       x: Math.max(0, Math.round(view.x + (view.width - rect.width) / 2)),
       y: Math.max(0, Math.round(view.y + (view.height - rect.height) / 2)),
     };
@@ -114,7 +112,7 @@ export default function RandomImageAdd({ candidateIds, count, board, pane, zoom,
     const task = session.accept(); if (!task) return;
     const finishFrame = capturePreviewFrameExit(previews.current);
     try {
-      if (current.current.onAccept(retained).status === 'accepted') { session.resolve(task, session.current.data); finishFrame(); close(true); }
+      if (current.current.onAccept({ moves: retained, left: state.data.slots[0].x }).status === 'accepted') { session.resolve(task, session.current.data); finishFrame(); close(true); }
       else session.reject(task, 'The board changed. Preview these images again before adding them.');
     } catch (cause) { session.reject(task, cause instanceof Error ? cause.message : 'Could not add these images.'); }
   };

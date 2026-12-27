@@ -247,3 +247,17 @@ test('an edge-clamped toolbar stays under the pointer while its batch is dragged
   const after = (await handle.boundingBox())!;
   expect(after.x).toBeCloseTo(before.x - 74, 0); expect(after.y).toBeCloseTo(before.y + dy, 0);
 });
+
+test('related suggestions keep the preview column when the first match is skipped', async ({ page }) => {
+  await seed(page, 80, 18);
+  await openColor(page);
+  const initial = await draft(page);
+  await previews(page).first().getByRole('checkbox').press('Space');
+  await commitDraft(page, controls(page));
+  await expectCommittedInPlace(page, initial.slice(1), null);
+  await trigger(page).click();
+  await expect(previews(page)).toHaveCount(3);
+  const [following] = await draft(page);
+  expect(following.x).toBe(initial[0].x);
+  expect(following.y).toBe(initial[0].y + 196);
+});

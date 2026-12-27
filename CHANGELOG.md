@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2 / Unreleased
+
+- Skipping the first image keeps the next row aligned with the preview. This applies to random samples and related images.
+- Reducing the preview count returns toward the opening zoom as space allows. Manual pan and zoom take precedence.
+- **Move sample** stays on the same side during a drag. It can switch sides after release to stay on screen.
+- Browser storage, saved projects, exports and similarity ranking are unchanged.
+
 ## 0.4.1 / 27 December 2026
 
 - Follow rows keeps each random sample together below the previous batch. Drag the sample handle or use the arrow keys. Move the preview before confirming if it overlaps an image or folder.

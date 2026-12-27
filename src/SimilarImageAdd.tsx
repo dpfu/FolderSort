@@ -2,7 +2,7 @@ import type { BoardEdit } from './boardEdit';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import PreviewAccept from './PreviewAccept';
-import { previousRow, translateSlots } from './followRows';
+import { previousRow, translateSlots, type PlacedRow } from './followRows';
 import { useFollowRows, type PreviewCamera } from './useFollowRows';
 import { draftColumns, previewBounds } from './previewView';
 import { GripVertical, Plus, X } from 'lucide-react';
@@ -29,7 +29,7 @@ type Props = PreviewPlacementActions & PreviewCamera & {
   openRequest?: number; onOpenRequestHandled?: () => void;
   examples: string[]; destination: string; scopeId: string | null;
   count: number; onCount: (count: number) => void;
-  queryKey: string; batches: Map<string, BoardMove[][]>;
+  queryKey: string; batches: Map<string, PlacedRow[]>;
   thumbnailCache: ImageThumbnailCache;
   clipEnabled: boolean; contentRevision: number;
   method: SimilarityMethod; disabled: boolean; images: Map<string, LibraryImage>; urls: Map<string, string>;
@@ -123,7 +123,7 @@ export default function SimilarImageAdd(props: Props) {
     const origin = nextSuggestionOrigin(reference, previous);
     columns.current = draftColumns(pane.current ? previewBounds(pane.current).width : 0, zoom);
     if (!session.show({ ...emptyDraft(), origin })) return;
-    camera.begin(previous.length ? previous : [reference]);
+    camera.begin(previous?.points ?? [reference]);
     dockOffset.current = { x: 0, y: 0 }; setDraftAnnouncement(''); void load(method, count);
     if (focusControls) requestAnimationFrame(() => panel.current?.querySelector('select')?.focus({ preventScroll: true }));
   };
@@ -136,7 +136,9 @@ export default function SimilarImageAdd(props: Props) {
       if (!session.owns(task)) return;
       if (accepted.status === 'accepted') {
         session.resolve(task, session.current.data);
-        batches.set(batchKey, [...(batches.get(batchKey) || []), retainedMoves.map(move => ({ ...move }))]); finishFrame(); close(true);
+        const row = { left: state.data.batch.slots[0].x, moves: retainedMoves };
+        batches.set(batchKey, [...(batches.get(batchKey) || []), row]);
+        finishFrame(); close(true);
       } else session.reject(task, 'The board changed. Preview the suggestions again before adding them.');
     } catch (cause) { session.reject(task, cause instanceof Error ? cause.message : 'Could not add these images. Try again.'); }
   };
