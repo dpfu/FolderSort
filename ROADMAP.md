@@ -42,11 +42,11 @@ Validate both manual and assisted passes on the same collection. Include edge po
 
 ## 0.4.2 / Keep placement predictable
 
-**Included in the 0.4.3 candidate.** Keep rows aligned through repeated exclusions. Restore the opening scale when a smaller preview fits and preserve manual navigation. Keep the handle under the pointer during a drag. Test the same sequence on a laptop and a landscape tablet, including a change of orientation. Row history still lasts for one workspace session.
+**Included in 0.4.3 on 27 December 2026.** Keep rows aligned through repeated exclusions. Restore the opening scale when a smaller preview fits and preserve manual navigation. Keep the handle under the pointer during a drag. Test the same sequence on a laptop and a landscape tablet, including a change of orientation. Row history still lasts for one workspace session.
 
 ## 0.4.3 / Keep work in sight
 
-**Local candidate.** Keep related previews clear of existing images and folder tiles unless the researcher confirms an overlap. Reveal an offscreen result after Undo and let researchers locate a selection without fitting the entire board. Distinguish saving in this browser from downloading a project copy and exporting research outputs. See the [reproductions and expected behavior](docs/RELEASE_0.5.0.md#before-05--keep-the-board-predictable).
+**Released 27 December 2026.** Keep related previews clear of existing images and folder tiles unless the researcher confirms an overlap. Reveal an offscreen result after Undo and let researchers locate a selection without fitting the entire board. Distinguish saving in this browser from downloading a project copy and exporting research outputs. See the [reproductions and expected behavior](docs/RELEASE_0.5.0.md#before-05--keep-the-board-predictable).
 
 ## 0.5.0 / Beautiful Human Interface Edition
 
