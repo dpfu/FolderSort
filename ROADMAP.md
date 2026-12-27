@@ -38,7 +38,7 @@ Validate both manual and assisted passes on the same collection. Include edge po
 
 ## 0.4.1 / Follow rows
 
-**Local candidate.** Repeated samples should occupy predictable rows without scattering new images into gaps between existing groups. The preview stays movable until confirmation. Follow the latest rows with the camera while preserving manual navigation and existing positions. Test both the six-sample sequence and a deliberate change of location.
+**Released 27 December 2026.** Random samples follow the previous batch down the board during the current session. Move the preview before confirming to start a new row elsewhere. The camera follows the latest rows while preserving manual navigation and existing image positions. Reloading preserves placed images and starts a fresh sequence.
 
 ## Toward 1.0 / Research questions
 

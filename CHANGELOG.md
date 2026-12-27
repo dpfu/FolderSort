@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.1 / Unreleased
+## 0.4.1 / 27 December 2026
 
 - Follow rows keeps each random sample together below the previous batch. Drag the sample handle or use the arrow keys. Move the preview before confirming if it overlaps an image or folder.
 - Pan and choose **Bring sample here** to work in a different area. The new placement becomes the starting point for the next sample.
