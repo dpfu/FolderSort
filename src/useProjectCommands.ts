@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { ActionHistory, RenameStash } from './useActionHistory';
+import type { ActionHistory, BoardTargets, RenameStash } from './useActionHistory';
 import type { ForegroundOperations, ForegroundKind, ForegroundTask } from './foregroundOperations';
 import type { ProjectLibrary } from './useProjectLibrary';
 import {
@@ -82,6 +82,7 @@ export function useProjectCommands({
     }
   };
 
+  const [restoredTiles, setRestoredTiles] = React.useState<BoardTargets>();
   const undoRecent = async () => {
     if (!undoAction || operations.busy || boardSaves) return;
     await run(
@@ -90,6 +91,7 @@ export function useProjectCommands({
         await undoAction.restore();
         history.pop(undoAction.id);
         const restored = await refreshAfterCommit();
+        setRestoredTiles(restored ? undoAction.reveal : undefined);
         if (undoAction.reviewImageId) setSelected(current => current ? restored?.find(image => image.id === undoAction.reviewImageId) || current : current);
         setMessage(undoAction.restored);
       },
@@ -158,6 +160,7 @@ export function useProjectCommands({
     history.remember({
       projectId,
       kind: 'category',
+      reveal: { images: states.map(image => image.id) },
       reviewImageId: changed.length === 1 ? changed[0].id : undefined,
       message: removing
         ? `Moved ${changed.length === 1 ? 'this image' : `${changed.length.toLocaleString()} images`} to Staging.`
@@ -222,6 +225,7 @@ export function useProjectCommands({
         projectId: activeId,
         kind: 'stash',
         reviewImageId: ids.length === 1 ? ids[0] : undefined,
+        reveal: { images: result.states.map(image => image.id) },
         stashId: result.category.id,
         imageCount: ids.length,
         message: `Created ${result.category.name.split('/').at(-1)} with ${ids.length} ${ids.length === 1 ? 'image' : 'images'}.`,
@@ -295,7 +299,7 @@ export function useProjectCommands({
       history.remember({
         projectId: activeId,
         kind: 'delete',
-        stashId: id,
+        stashId: id, reveal: { folders: [id] },
         message: `Deleted empty folder ${name}.`,
         detail: 'Images are kept. Undo restores the folder and its position.',
         label: 'Undo delete folder',
@@ -320,7 +324,7 @@ export function useProjectCommands({
       const snapshot = await moveFolderTree(activeId, id, parentId);
       if (!snapshot) return;
       history.remember({
-        projectId: activeId, kind: 'folder-move', stashId: id,
+        projectId: activeId, kind: 'folder-move', stashId: id, reveal: { folders: [id] },
         message: 'Folder moved.', detail: 'Its images and subfolders stay together. Undo restores its previous location.',
         label: 'Undo folder move', restored: 'Previous folder location restored.',
         restore: () => restoreFolderMove(snapshot),
@@ -364,7 +368,7 @@ export function useProjectCommands({
   return {
     run,
     refreshAfterCommit,
-    undoRecent,
+    undoRecent, restoredTiles,
     saveAssignments,
     createStash,
     renameStash,

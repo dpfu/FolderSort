@@ -49,7 +49,7 @@ async function downloadProject(page: Page) {
 test('save and reopen in a fresh browser preserves originals, positions, views and usable shortcuts', async ({ page, browser, browserName, baseURL }, info) => {
   const errors: Error[] = []; page.on('pageerror', error => errors.push(error));
   await page.goto('/'); await openFile(page, await file());
-  await expect(page.getByRole('button', { name: 'Save project', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download project copy', exact: true })).toBeVisible();
   await openProjectActions(page);
   await expect(page.locator('.project-export')).toContainText('Export images (ZIP)');
   await expect(page.locator('.project-export')).not.toContainText('Project backup');
@@ -151,7 +151,7 @@ test('a missing original prevents an incomplete save and allows a successful ret
   }, image.id);
   await saveProject(page); await expect(page.getByRole('alert')).toContainText('Missing original: image-0.svg');
   expect(downloads).toEqual([]); expect(await records(page)).toEqual(before);
-  await expect(page.getByRole('button', { name: 'Save project', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Download project copy', exact: true })).toBeEnabled();
   await page.evaluate(async ({ id, source }) => {
     const db = await new Promise<IDBDatabase>(resolve => { const request = indexedDB.open('sortboard-image-library-minimal', 2); request.onsuccess = () => resolve(request.result); });
     const tx = db.transaction('assets', 'readwrite'); tx.objectStore('assets').put(new Blob([source], { type: 'image/svg+xml' }), id);
@@ -177,14 +177,14 @@ test('save controls stay usable on wide, small desktop and narrow screens', asyn
   await page.goto('/'); await openFile(page, await file());
   for (const width of [1920, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.getByRole('button', { name: 'Save project', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Download project copy', exact: true })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   }
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click();
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     if (width === 390) await openBoardActions(page);
-    await expect(page.getByRole('button', { name: 'Save project', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Download project copy', exact: true })).toBeInViewport({ ratio: 1 });
     expect(await page.locator('.app-bar').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath(`save-controls-${width}.png`) });
     await page.keyboard.press('Escape');

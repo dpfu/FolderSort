@@ -68,7 +68,7 @@ export default function ProjectScreen(props: Props) {
       <div className="project-screen__entry">
         <button type="button" className="library-button" aria-label="Open sorting workspace" disabled={props.busy || !total} onClick={props.onOpen}><LayoutDashboard size={18} />Open board</button>
         <button type="button" className="library-button library-button--quiet" aria-label="Explore project images" disabled={props.busy || !total} onClick={props.onBrowse}><GalleryVerticalEnd size={18} />Browse images</button>
-        <button type="button" className="library-button library-button--quiet" title="Download a .sortboard file to reopen in Folder Sort" disabled={props.busy} onClick={() => props.onBackup('zip')}><Save size={18} />Save project</button>
+        <button type="button" className="library-button library-button--quiet" title="Download a .sortboard file to reopen in Folder Sort" disabled={props.busy} onClick={() => props.onBackup('zip')}><Save size={18} />Download project copy</button>
         <ActionMenu floating label="Export project" className="project-export" trigger={<><Download size={18} /><span>Export</span></>}>
           <ExportActions projectName={props.project.name} images={props.images} categories={props.categories} busy={props.busy} canFolder={props.canFolder} onSorted={props.onSorted} />
         </ActionMenu>
@@ -117,7 +117,7 @@ export default function ProjectScreen(props: Props) {
       <p><strong>Folder Sort {version}</strong></p>
       <p>Bring unsorted images onto Staging to compare them, then move them into folders. Remove from staging returns images to the waiting queue. Folders can contain images and subfolders.</p>
       <p>Hold one image over another to create a folder, or select images and choose New folder. Use Move to folder to choose an existing destination.</p>
-      <p>Save project downloads a .sortboard file with your images, folders, board positions, views and shortcuts. Open project restores it; existing project backup ZIPs also work. Export saves original images in matching folders, plus a CSV.</p>
+      <p>Changes are saved in this browser. Download project copy creates a .sortboard file with your images, folders, board positions, views and shortcuts. Open project restores it; existing project backup ZIPs also work. Export saves original images in matching folders, plus a CSV.</p>
     </section></details>
     {renaming && <Modal label="Rename folder" className="project-stash-rename" onClose={() => { if (!renamingBusy) setRenaming(undefined); }}>
       <form onSubmit={event => {

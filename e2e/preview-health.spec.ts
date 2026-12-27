@@ -28,7 +28,7 @@ test('unavailable previews are marked separately from skipped files and original
   await expect(report).not.toContainText('paper.svg');
   await expect(page.getByLabel('Project contents')).toContainText('2 images');
   const pending = page.waitForEvent('download');
-  await button('Save project').click();
+  await button('Download project copy').click();
   const bytes = await fs.readFile((await (await pending).path())!);
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
   const json = await zip.file('project.json')!.async('string');

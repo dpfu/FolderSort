@@ -157,7 +157,7 @@ for (const engine of [chromium, firefox, webkit]) {
     await expect(page.getByTestId('board-root').locator('.card--sort')).toHaveCount(1);
     await button('Back to project').click();
     const pending = page.waitForEvent('download');
-    await button('Save project').click();
+    await button('Download project copy').click();
     const saved = await JSZip.loadAsync(await readFile(await (await pending).path()), { checkCRC32: true });
     const backup = JSON.parse(await saved.file('project.json').async('string'));
     const activeImages = before.images.filter(image => image.projectId === before.active);

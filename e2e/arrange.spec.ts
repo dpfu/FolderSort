@@ -291,6 +291,14 @@ for (const mode of ['row', 'column', 'collage'] as const) test(`mixed lasso and 
   const image = after.images[5];
   if (mode === 'row') expect(image.boardY + 86).toBe(folder.y + 91);
   if (mode === 'column') expect(image.boardX + 86).toBe(folder.x + 100);
+  if (mode === 'row') {
+    await board(page).evaluate(node => node.scrollBy(0, 1600));
+    await expect(photo(page)).not.toBeInViewport();
+    await expect(archive(page)).not.toBeInViewport();
+    await page.getByRole('button', { name: 'Show selection', exact: true }).click();
+    for (const tile of [photo(page), archive(page)]) await expect(tile).toBeInViewport({ ratio: .99 });
+    expect(await snapshot(page)).toEqual(after);
+  }
   if (mode === 'collage') expect(Math.abs(image.boardX + 86 - folder.x - 100) >= 198 || Math.abs(image.boardY + 86 - folder.y - 91) >= 154).toBeTruthy();
   await page.getByRole('button', { name: 'Undo arrangement', exact: true }).click(); await idle(page);
   expect(await snapshot(page)).toEqual(before);

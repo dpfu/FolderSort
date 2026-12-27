@@ -61,7 +61,8 @@ export default function PreviewAccept({ previews, pane, images, thumbnails, move
       onClick={() => { if (crowded || check()) setReview(true); else onAccept(); }}>
       {loading || adding ? <LoaderCircle size={16} className="is-spinning" /> : !crowded && <Plus size={17} />}{label}
     </button>
-    {review && createPortal(<ImageChoices title="Review images" hint="Uncheck to skip an image for this batch only."
+    {review && createPortal(<ImageChoices title="Review images" blocked={blocked}
+      hint={blocked ? 'Overlap. Go back to move the group or uncheck the overlapping images.' : 'Uncheck to skip an image for this batch only.'}
       images={moves.flatMap(move => images.get(move.id) || [])} thumbnails={thumbnails}
       destination={destination} selected={new Set(retained.map(move => move.id))} busy={disabled}
       onClose={() => setReview(false)} onToggle={onToggle} onAccept={() => { setReview(false); onAccept(); }} />, document.body)}

@@ -56,6 +56,7 @@ import { useStashNavigationMotion } from './useStashNavigationMotion';
 import { fitBoardView, revealBoardItem, MIN_BOARD_ZOOM } from './stashView';
 import type { PlacedRow } from './followRows';
 import { useImageIntake, type BoardMove } from './useImageIntake';
+import { useSpatialReveal } from './useSpatialReveal';
 import { useBoardReveal } from './useBoardReveal';
 import BoardStarter from './BoardStarter';
 import { CollectionPicker, type CollectionView } from './ImageChoices';
@@ -63,7 +64,7 @@ import { randomBatch, usePreviewCount, useRootIntake } from './useRootIntake';
 import { similarityCandidates } from './similarityScope';
 import { useWorkspaceSelection } from './useWorkspaceSelection';
 import { useWorkspaceActionFocus } from './useWorkspaceActionFocus';
-import type { ProjectAction, RenameStash } from './useActionHistory';
+import type { BoardTargets, ProjectAction, RenameStash } from './useActionHistory';
 import type { CardData } from './types';
 import './workspace.css';
 import './stash-board.css';
@@ -94,7 +95,7 @@ type Props = {
   importedImageIds?: string[];
   onAssign: (assignments: CategoryAssignment[]) => Promise<void>;
   onRememberAction: (action: ProjectAction) => void;
-  undo?: UndoView;
+  undo?: UndoView; restoredTiles?: BoardTargets; reviewing: boolean;
   onCreateStash: (ids: string[], parentId: string | null, name?: string) => Promise<LibraryCategory>;
   onRenameStash: RenameStash;
   onMoveFolder: (id: string, parentId: string | null) => Promise<void>;
@@ -123,7 +124,7 @@ function asCard(image: LibraryImage, url: string | undefined, category: string |
 
 export default function SortingWorkspace({
   projectId, projectName, clipEnabled, onSettings, images, categories, busy: projectBusy, saving, thumbnailCache, message, progress, error, onBack, onOpenImage, onAssign,
-  onCreateStash, onRenameStash, onMoveFolder, onRequestFolderMove, onDeleteEmptyStash, onPrepareStash, onRememberAction, onPlaceOnBoard: saveBoardMoves, onRemoveFromBoard, canExportFolder, onExport, onBackup, initialBrowser, initialStashId, importedImageIds, undo,
+  onCreateStash, onRenameStash, onMoveFolder, onRequestFolderMove, onDeleteEmptyStash, onPrepareStash, onRememberAction, onPlaceOnBoard: saveBoardMoves, onRemoveFromBoard, canExportFolder, onExport, onBackup, initialBrowser, initialStashId, importedImageIds, undo, restoredTiles, reviewing,
 }: Props) {
   const { task: folderTask, running: folderPending } = useAsyncTask();
   const busy = projectBusy || folderPending;
@@ -456,7 +457,7 @@ export default function SortingWorkspace({
     // A rejected hierarchy drop must not become an accidental board rearrangement.
     if (point && document.elementsFromPoint(point.x, point.y).some(element => element.closest('.folder-sidebar'))) { resetGroupPreview(); return; }
     const previous = { x: group.x, y: group.y };
-    onRememberAction({ projectId, kind: 'layout', label: 'Undo folder move', message: `Moved ${group.name.split('/').at(-1)}.`,
+    onRememberAction({ projectId, kind: 'layout', reveal: { folders: [group.id] }, label: 'Undo folder move', message: `Moved ${group.name.split('/').at(-1)}.`,
       detail: 'Undo restores the folder’s position. Its contents stay the same.', restored: 'Previous folder position restored.',
       restore: async () => { restoreStashAnchor(projectId, group.id, previous); } });
     flushSync(() => setPreferences(current => ({ ...current, anchors: { ...current.anchors,
@@ -517,6 +518,12 @@ export default function SortingWorkspace({
       error: cause => setAnalysisNotice(cause instanceof Error ? cause.message : 'Could not open folder.'),
     });
   };
+  const reveal = useSpatialReveal({
+    scopeId, restoredTiles, reviewing, busy: busy || saving, pane: boardPaneRef,
+    cards: boardCardById, groups: categoryLayout.groups, images: imageById, categories,
+    camera: cameras.current, navigate: navigateStash,
+    frame: view => { setZoom(view.zoom); setCameraCenter({ x: view.x, y: view.y }); },
+  });
   const createStash = async (ids: string[], point?: Point, label?: string, parentId: string | null = scopeId) => {
     if (folderTask.running || busy || saving) return;
     const task = folderTask.begin(); if (!task) return;
@@ -1040,6 +1047,8 @@ export default function SortingWorkspace({
     <h1 className="sorting-workspace__visually-hidden">Sort images</h1>
     <WorkspaceBar projectName={projectName} clipEnabled={clipEnabled} current={currentStash} breadcrumbs={breadcrumbs} parent={parentStash}
       folderTitle={currentStash?.unnamed ? <FolderNameSuggestions key={currentStash.id} folder={currentStash} images={images} categories={categories} enabled={clipEnabled} busy={busy || saving} onRename={onRenameStash} /> : undefined}
+      onShowSelection={!browserPanel.expanded && selectionCount > 0 && selectedImages.every(image => boardCardById.has(image.id))
+        ? () => reveal.show({ images: [...selectedIds], folders: [...folderIds] }) : undefined}
       selectedCount={selectionCount} folderCount={selectedFolders.length} selectMode={multiSelect}
       busy={busy || saving || arrangement.running} dragging={!!dragging || !!folderDragId} zoom={zoom} undo={undo}
       status={exportStatus || exportNotice || (busy ? progress || 'Saving…' : analysisStatus || analysisNotice || (saving ? 'Saving…' : message))} error={folderMoveError || error || exportError}
@@ -1118,6 +1127,8 @@ export default function SortingWorkspace({
     </div>
 
     <footer className={`workspace-board-status${error || exportError ? ' has-error' : ''}`} title={error || exportError || message}>
+      {reveal.action && !busy && !saving && !error && !exportError &&
+        <button type="button" className="workspace-reveal" onClick={reveal.action.run}>{reveal.action.label}</button>}
       {error || exportError || exportStatus || exportNotice || (busy ? progress : saving ? 'Saving…' : analysisNotice) || message || 'Hold an image over another to create a folder.'}
     </footer>
     </section>

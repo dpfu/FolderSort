@@ -131,7 +131,7 @@ export async function acceptRandomPreview(page: Page) {
 export async function saveProject(page: Page) {
   await page.keyboard.press('Escape');
   await expect(page.locator('.project-screen__entry, .workspace-actions').first()).toBeVisible();
-  const button = page.getByRole('button', { name: 'Save project', exact: true });
+  const button = page.getByRole('button', { name: 'Download project copy', exact: true });
   if (!await button.isVisible()) await openBoardActions(page);
   await button.click();
 }

@@ -225,3 +225,14 @@
   .sorting-workspace--shell .app-bar:has(.workspace-arrange) { grid-template-columns:28px minmax(0,1fr) 202px auto; }
   .sorting-workspace--shell .app-bar:has(.workspace-current):has(.workspace-arrange) { grid-template-columns:0 minmax(0,1fr) 202px auto; }
 }
+button.workspace-selection__count,.workspace-reveal {
+  border:0; background:none; color:var(--accent); cursor:pointer; padding:0;
+  text-decoration:underline; text-underline-offset:3px;
+}
+button.workspace-selection__count { min-height:32px; font-family:inherit; }
+.workspace-reveal { font:inherit; margin-right:12px; max-width:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+@media(max-width:700px) {
+  .workspace-board-status:has(.workspace-reveal) { display:block; padding:0 10px; line-height:36px; }
+  .sorting-workspace__board-region:has(.workspace-reveal) { grid-template-rows:minmax(0,1fr) 36px; }
+  .workspace-reveal { min-height:36px; max-width:85%; }
+}

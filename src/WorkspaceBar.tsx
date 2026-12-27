@@ -24,6 +24,7 @@ type Props = {
   onMove: () => void;
   removal?: { label: string; onRemove: () => void };
   onSelectMode: () => void; onCreate: () => void;
+  onShowSelection?: () => void;
   onArrange?: (mode: Arrangement) => void;
   onInspect: () => void; onZoom: (zoom: number) => void;
   onFit: () => void; onRename: (id: string, name: string) => Promise<void>;
@@ -74,7 +75,7 @@ export default function WorkspaceBar(props: Props) {
         </ActionMenu>}
       </nav>}
       tools={<WorkspaceSelectionActions count={props.selectedCount} folders={props.folderCount} selectMode={props.selectMode} busy={props.busy} dragging={props.dragging}
-        onSelectMode={props.onSelectMode} onDeselect={props.onDeselect} onMove={props.onMove} onCreate={props.onCreate} removal={props.removal} onArrange={props.onArrange} />}>
+        onSelectMode={props.onSelectMode} onDeselect={props.onDeselect} onMove={props.onMove} onCreate={props.onCreate} removal={props.removal} onShowSelection={props.onShowSelection} onArrange={props.onArrange} />}>
       <div className="workspace-index-slot"><ContentIndexBadge enabled={props.clipEnabled} activeOnly onOpen={props.onSettings} /></div>
       <div className="workspace-view-controls" role="group" aria-label="Zoom and fit">
       <ActionMenu label="Board zoom" className="workspace-zoom-menu" trigger={<><span>{Math.round(props.zoom * 100)}%</span><ChevronDown size={14} /></>}>
@@ -83,7 +84,7 @@ export default function WorkspaceBar(props: Props) {
       <ActionButton className="workspace-fit" icon="fit" label="Fit board" disabled={props.dragging} onClick={props.onFit} />
       </div>
       <UndoControl action={props.undo} labelled />
-      <ActionButton className="workspace-save" icon="save" label="Save project" title="Save project (.sortboard)" disabled={disabled} onClick={props.onSave} />
+      <ActionButton className="workspace-save" icon="save" label="Download project copy" title="Download project copy (.sortboard)" disabled={disabled} onClick={props.onSave} />
       <ActionMenu label="Export project" icon="export" className="workspace-export" trigger={<><Download size={18} /><span>Export</span></>}>
         {props.exportActions}
       </ActionMenu>
@@ -98,7 +99,7 @@ export default function WorkspaceBar(props: Props) {
             {props.current && <button type="button" className="action-menu__item" data-close-menu disabled={disabled} onClick={() => { setRename(true); }}><Pencil size={18} /><span>Rename folder</span></button>}</>}
           {props.current && <><MenuItem icon="moveToStash" label="Move folder…" disabled={disabled} onClick={() => props.onMoveFolder(props.current!.id)} /><EmptyStashAction key={props.current.id} name={props.current.name} empty={props.currentEmpty} busy={disabled} onDelete={() => props.onDelete(props.current!.id)} /></>}
           <div className="workspace-mobile-actions">{subpage('view', <SlidersHorizontal size={18} />, 'Board view')}</div>
-          <h3>Project</h3><div className="workspace-mobile-actions"><MenuItem icon="save" label="Save project" disabled={disabled} onClick={props.onSave} />{subpage('export', <Download size={18} />, 'Export project')}</div>
+          <h3>Project</h3><div className="workspace-mobile-actions"><MenuItem icon="save" label="Download project copy" disabled={disabled} onClick={props.onSave} />{subpage('export', <Download size={18} />, 'Export project')}</div>
           <button type="button" className="action-menu__item" data-close-menu onClick={props.onSettings}><SlidersHorizontal size={18} /><span>Project settings</span></button>
           <MenuItem icon="back" label="Back to project" onClick={props.onBack} />
           <div className="workspace-index-mobile"><ContentIndexBadge enabled={props.clipEnabled} activeOnly labelled onOpen={props.onSettings} /></div>
@@ -121,6 +122,9 @@ export default function WorkspaceBar(props: Props) {
           <p><b>Find similar</b> — use + on one image or select several images and choose Find similar. Each match uses its closest example. Review crowded batches in a list. Unchecking skips an image for this batch only.</p>
           <p><b>Open a folder</b> — click its preview or image count. Use the breadcrumbs to return to its parent. You can also drop images on the parent breadcrumb to move them there.</p>
           <p>Staging is a working board for unsorted images. Add images to compare them; remove them to return them to the waiting queue. Folders contain images and subfolders.</p>
+          <p><b>Overlap</b> — if related images cover existing work, choose Move below or drag the group. Choose Allow overlap to keep that exact placement.</p>
+          <p><b>Show selection</b> — click the selected count to find items on this board. Undo reveals offscreen results. Use Back to previous view to return.</p>
+          <p><b>Save</b> — changes save in this browser. Download project copy creates a .sortboard file you can reopen. Export produces research outputs.</p>
           <p>Undo restores recent moves, folder changes and deletions. History ends on project switch or reload.</p>
         </div>}
       </ActionMenu>

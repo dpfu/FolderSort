@@ -1,4 +1,4 @@
-import { acceptRandomPreview } from './menuBar';
+import { acceptRandomPreview, commitDraft } from './menuBar';
 import { test, expect } from './persistentFixtures';
 import type { Page } from '@playwright/test';
 import { mockClipInference } from './clipFixtures';
@@ -320,4 +320,65 @@ test('the sample handle stays under the pointer when crossing the left docking t
   await expect.poll(async () => (await grip.boundingBox())!.y).toBeLessThan(start.y);
   await expect(button(page, 'Place 3 here')).toBeEnabled();
   expect((await records(page)).filter(row => row.rootOnBoard)).toHaveLength(0);
+});
+
+test('related images clear the row, guard intentional overlap and preserve every original position', async ({page}) => {
+  await seed(page);
+  const original = await preview(page);
+  await accept(page);
+  const before = await records(page);
+  await page.getByTestId('card-' + original[0].id).click();
+  await button(page, 'Show related image suggestions').click();
+  const panel = page.getByRole('region', { name: 'Similar image suggestions', exact: true });
+  await panel.getByLabel('Suggestion method').selectOption('color');
+  await expect(previews(page)).toHaveCount(3);
+  await expect(panel).toHaveAttribute('aria-busy','false');
+  const shifted = await samplePoints(page);
+  expect(shifted.map(p => [p.x, p.y])).toEqual(original.map(p => [p.x, p.y + 196]));
+  const grip = button(page, 'Move suggestions');
+  await expect(grip).toBeEnabled();
+  await grip.focus();
+  await grip.press('Shift+ArrowUp');
+  await expect.poll(async () => (await samplePoints(page))[0].y).toBe(shifted[0].y - 30);
+  const allow = panel.getByLabel('Allow overlap');
+  const add = panel.getByRole('button', { name: /^(Add|Review) 3$/ });
+  await expect(add).toBeDisabled();
+  await allow.check();
+  await expect(add).toBeEnabled();
+  await grip.press('ArrowUp');
+  await expect(allow).not.toBeChecked();
+  await button(page, 'Move below').click();
+  expect(await samplePoints(page)).toEqual(shifted);
+  await commitDraft(page, panel); await idle(page);
+  const saved = await records(page);
+  for (const p of [...original, ...shifted])
+    expect(saved.find(row => row.id === p.id)).toMatchObject({ boardX: p.x, boardY: p.y, rootOnBoard: true });
+  await button(page, 'Undo add images').click(); await idle(page);
+  expect(await records(page)).toEqual(before);
+});
+
+test('offscreen Undo and Show selection reveal only the restored group and return to the previous view', async ({page}) => {
+  await seed(page);
+  const original = await preview(page);
+  await accept(page);
+  const before = await records(page);
+  await expect(page.locator('.workspace-board-status')).toContainText('Saved in this browser');
+  await button(page,'Arrange').click(); await button(page,'Arrange in a column').click(); await idle(page);
+  await expect(button(page,'Undo arrangement')).toBeEnabled();
+  const root = page.getByTestId('board-root');
+  const first = page.getByTestId('card-' + original[0].id);
+  await root.evaluate(n => n.scrollBy(0, 1600));
+  await expect(first).not.toBeInViewport();
+  const away = await camera(page);
+  await button(page, 'Undo arrangement').click(); await idle(page);
+  for (const p of original) await expect(page.getByTestId('card-' + p.id)).toBeInViewport({ ratio: .99 });
+  const toolbar = await button(page, 'Find similar (3)').boundingBox();
+  expect((await first.boundingBox())!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height);
+  expect((await camera(page)).transform).toEqual(away.transform);
+  await button(page,'Back to previous view').click();
+  await expect.poll(() => camera(page)).toEqual(away);
+  await button(page,'Show selection').click();
+  for (const p of original) await expect(page.getByTestId('card-' + p.id)).toBeInViewport({ ratio: .99 });
+  await expect(button(page,'Undo add images')).toBeEnabled();
+  expect(await records(page)).toEqual(before);
 });

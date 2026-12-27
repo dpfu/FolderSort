@@ -1,6 +1,9 @@
 import * as React from 'react';
 
+export type BoardTargets = { images?: string[]; folders?: string[] };
+
 export type ProjectAction = {
+  reveal?: BoardTargets;
   projectId: string;
   kind: 'category' | 'clear' | 'delete' | 'stash' | 'layout' | 'rename' | 'folder-move' | 'review-shortcut';
   reviewImageId?: string;

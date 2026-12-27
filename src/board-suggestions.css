@@ -44,3 +44,8 @@
 .selection-similar[aria-expanded=true] { visibility:hidden }
 .selection-similar:disabled { display:none }
 .board-suggestions__summary { padding:2px 6px 6px; color:var(--text-muted) }
+
+.board-suggestions__overlap{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;width:0;min-width:100%;margin-bottom:6px;color:var(--text)}
+.board-suggestions__overlap label,.board-suggestions__overlap button{display:flex;align-items:center;min-height:32px;cursor:pointer}
+.board-suggestions__overlap button{padding:0;border:0;background:transparent;color:var(--accent);font:inherit;text-decoration:underline}
+.board-suggestions__overlap input{accent-color:var(--accent);margin:0 6px 0 0}

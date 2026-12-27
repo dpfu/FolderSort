@@ -27,7 +27,7 @@ async function open(page: Page, buffer: Buffer) {
 async function verifyCopies(page: Page) {
   await page.locator('summary').filter({ hasText: '1 duplicate path' }).click();
   await expect(page.getByText('case.svg → case (2).svg', { exact: true })).toBeVisible();
-  const { buffer, zip } = await download(page, 'Save project');
+  const { buffer, zip } = await download(page, 'Download project copy');
   const manifest = JSON.parse(await zip.file('project.json')!.async('string'));
   const images = manifest.images as { path: string; file: string; originalPath?: string }[];
   expect(new Set(images.map(row => row.path)).size).toBe(images.length);
@@ -97,7 +97,7 @@ test('overlapping imports in two tabs save each path once and preserve both uniq
   const shared = Array.from({ length: 20 }, (_, i) => file('shared-' + i + '.svg', String(i)));
   await Promise.all([add(page, [...shared, file('first.svg', 'first')]), add(second, [...shared, file('second.svg', 'second')])]);
   await Promise.all([complete(page), complete(second)]);
-  const { buffer, zip } = await download(page, 'Save project');
+  const { buffer, zip } = await download(page, 'Download project copy');
   const saved = JSON.parse(await zip.file('project.json')!.async('string'));
   const paths = saved.images.map((row: { path: string }) => row.path);
   expect(paths.sort()).toEqual(['base.svg', 'first.svg', 'second.svg', ...shared.map(item => item.name)].sort());

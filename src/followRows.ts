@@ -33,6 +33,10 @@ export function previousRow(history: PlacedRow[], positions: ReadonlyMap<string,
   }
 }
 
+export function occupiedTiles(positions: ReadonlyMap<string, Point>, folders: BoardBounds[]) {
+  return [...folders, ...Array.from(positions.values(), point => ({ ...point, width: size, height: size }))];
+}
+
 export function overlaps(point: Point, other: BoardBounds) {
   return point.x < other.x + other.width && point.x + size > other.x &&
     point.y < other.y + other.height && point.y + size > other.y;
@@ -47,6 +51,14 @@ export function clearRow(rect: BoardBounds, occupied: BoardBounds[]) {
     if (r.y + r.height > y) y = Math.ceil(r.y + r.height + 24);
   }
   return { x: rect.x, y: Math.min(y, 100_000 - (rect.height - size)) };
+}
+
+/** Keep an unobstructed first draft beside its example. Otherwise start a row
+ * under that example, or continue in the previous batch's chosen column. */
+export function relatedRow<T extends Point>(slots: T[], occupied: BoardBounds[], reference?: Point): T[] {
+  if (!slots.length || !slots.some(point => occupied.some(tile => overlaps(point, tile)))) return slots;
+  const aligned = reference ? translateSlots(slots, { x: reference.x, y: reference.y + size + 24 }) : slots;
+  return translateSlots(aligned, clearRow(footprint(aligned), occupied));
 }
 
 export type Frame = { width: number; height: number; right: number; top: number; bottom: number };

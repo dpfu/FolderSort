@@ -158,7 +158,7 @@ for (const width of [320, 390, 1440]) {
     await expect(setting(page)).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.project-screen__counts')).toContainText('12 images');
     await expect(page.locator('.library-view-choices, .project-collection')).toHaveCount(0);
-    await expect(page.getByText('Board saved.', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Saved in this browser.', { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: test.info().outputPath(`foldersort-project-screen-${width}.png`), fullPage: true });
   });

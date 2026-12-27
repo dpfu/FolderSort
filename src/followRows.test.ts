@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { clearRow, footprint, overlaps, previousRow, rowCamera, translateSlots } from './followRows';
+import { relatedRow, clearRow, footprint, overlaps, previousRow, rowCamera, translateSlots } from './followRows';
 import { placeAnchoredBatch } from './imageIntakeLayout';
 
 const first = placeAnchoredBatch(['a','b','c'], {x: 400, y: 200});
@@ -66,4 +66,16 @@ it('leaves a fitting view in place, pans at the same scale, then zooms out only 
     expect((p.y+172-later.y)*later.zoom+360).toBeLessThanOrEqual(635);
   }
   expect(rowCamera({...start, zoom:.2},phone,next,first).zoom).toBe(.2);
+});
+
+it('keeps clear related drafts beside the reference and moves blocked groups below in one piece', () => {
+  const example = { x: 200, y: 120 };
+  const draft = placeAnchoredBatch(['one','two','three'], { x: 436, y: 120 });
+  const neighbor = { x: 384, y: 120, width: 172, height: 172 };
+  const folder = { x: 240, y: 316, width: 256, height: 207 };
+  expect(relatedRow(draft, [folder], example)).toBe(draft);
+  expect(relatedRow(draft, [neighbor,folder], example)).toEqual([
+    { id: 'one', x: 200, y: 547 }, { id: 'two', x: 384, y: 547 }, { id: 'three', x: 568, y: 547 },
+  ]);
+  expect(relatedRow(draft, [neighbor])[0]).toMatchObject({ x: 436, y: 316 });
 });

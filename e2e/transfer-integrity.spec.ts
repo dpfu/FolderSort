@@ -80,14 +80,14 @@ test('Keep subfolders preserves exact assignments and sorted ZIP separates equiv
   await button(page, 'Keep subfolders').click();
   await button(page, 'Back to project').click();
   await expect(page.getByLabel('Project contents')).toContainText('0 unsorted');
-  const backup = await download(page, 'Save project');
+  const backup = await download(page, 'Download project copy');
   await page.getByTestId('project-file-input').setInputFiles({ name: 'reopen.sortboard', mimeType: 'application/zip', buffer: backup });
   await expect(page.getByRole('status').filter({ hasText: 'Project imported and saved locally.' })).toBeVisible();
   await button(page, 'Export project').click();
   const result = await JSZip.loadAsync(await download(page, 'Export images (ZIP)'), { checkCRC32: true });
   const [header, ...rows] = (await result.file('assignments.csv')!.async('string')).trimEnd().split('\r\n');
   expect(header).toBe('original_path,category,exported_path,image_id,status,folder_id,parent_folder_id');
-  const saved = await JSZip.loadAsync(await download(page, 'Save project'));
+  const saved = await JSZip.loadAsync(await download(page, 'Download project copy'));
   const manifest: { categories: { id: string; name: string }[]; images: { id: string; path: string }[] } =
     JSON.parse(await saved.file('project.json')!.async('string'));
   const ids = new Map(manifest.categories.map(folder => [folder.name, folder.id]));

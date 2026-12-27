@@ -59,6 +59,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
       const changes = [...layout.images, ...layout.folders];
       if (!changes.some(move => move.from.x !== move.x || move.from.y !== move.y)) return { status: 'unchanged' };
       const historyId = remember({ projectId, kind: 'layout', label: arranging ? 'Undo arrangement' : 'Undo selection move',
+        reveal: { images: layout.images.map(move => move.id), folders: layout.folders.map(move => move.id) },
         message: `${arranging ? 'Arranged' : 'Moved'} ${changes.length} items.`,
         detail: 'Undo restores all tile positions.', restored: 'Previous positions restored.',
         restore: () => saveTileLayout(projectId, reverseLayout(layout)) });
@@ -71,7 +72,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
         });
         return [];
       };
-      return { status: 'accepted', completion: save(projectId, historyId, persist, 'Board saved.', new Map()) };
+      return { status: 'accepted', completion: save(projectId, historyId, persist, 'Saved in this browser.', new Map()) };
     }
     if (!moves.length) return { status: 'unchanged' };
     const changes = new Map(moves.map(move => [move.id, move]));
@@ -85,6 +86,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
     const movedFolder = affected.some(image => { const move = changes.get(image.id)!; return move.boardScope !== undefined && move.boardScope !== image.categoryId; });
     const movedToStaging = movedFolder && affected.every(image => changes.get(image.id)?.boardScope === null);
     const historyId = remember({ projectId, kind: movedFolder ? 'category' : 'layout', label: movedFolder ? 'Undo image move' : added ? 'Undo add images' : 'Undo image move',
+      reveal: { images: states.map(image => image.id) },
       message: movedFolder ? `Moved ${affected.length} ${affected.length === 1 ? 'image' : 'images'} ${movedToStaging ? 'to Staging' : 'into this folder'}.` : `${added ? 'Added' : 'Arranged'} ${affected.length} ${affected.length === 1 ? 'image' : 'images'}.`,
       detail: 'Undo restores their previous folders and positions.', restored: 'Previous folders and positions restored.', restore: () => restoreImageStates(projectId, states) });
     let sequence = current.current.reduce((max, image) => Math.max(max, image.stashOrder || 0), 0);
@@ -97,7 +99,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
       return [image.id, { ...image, categoryId, stashOrder, rootOnBoard: categoryId ? undefined : true, placement: 'board' as const, boardX: Math.round(move.x), boardY: Math.round(move.y), boardScope: categoryId }] as const;
     }));
     apply(image => optimistic.get(image.id) || image);
-    return { status: 'accepted', completion: save(projectId, historyId, () => placeImagesOnBoard(projectId, moves), movedFolder ? movedToStaging ? 'Images moved to Staging.' : 'Images moved into this folder.' : 'Board saved.', optimisticOrders) };
+    return { status: 'accepted', completion: save(projectId, historyId, () => placeImagesOnBoard(projectId, moves), movedFolder ? movedToStaging ? 'Images moved to Staging.' : 'Images moved into this folder.' : 'Saved in this browser.', optimisticOrders) };
   });
   const removeFromBoard = useStableCallback((ids: string[], sourceId: string | null, sourceName = 'Staging'): BoardEdit => {
     if (!projectId || !ids.length) return { status: 'unchanged' };
@@ -109,6 +111,7 @@ export function useBoardActions({ projectId, images, setImages, onRefresh, onErr
     const count = affected.length.toLocaleString(), noun = affected.length === 1 ? 'image' : 'images';
     const message = `${count} ${noun} returned to the waiting queue.`;
     const historyId = remember({ projectId, kind: sourceId ? 'category' : 'layout', label: sourceId ? 'Undo remove from folder' : 'Undo remove from staging', message,
+      reveal: { images: states.map(image => image.id) },
       detail: `Images stay in the project. Undo restores them to ${sourceName} and their previous positions.`, restored: `Images restored to ${sourceName}.`,
       restore: () => restoreImageStates(projectId, states) });
     const removed = new Set(affected.map(image => image.id));

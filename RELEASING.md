@@ -14,7 +14,7 @@ The application version comes from `package.json` and appears in Help on the pro
 2. **Saved files are portable copies.** Keep older imports working where practical. Validate before committing a restore. Unsupported or corrupt files must leave current projects intact. Reopening a file creates fresh local IDs.
 3. **Research outputs can evolve.** Document changed fields and their meaning in the README and changelog. Keep a single assignments CSV. Compare IDs only within the same local project.
 
-Number each format independently. In 0.4.2 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
+Number each format independently. In 0.4.3 IndexedDB `sortboard-image-library-minimal` remains at 2, the project manifest at 2 and its optional workspace at 1. The Pages manifest has its own schema and content hash.
 
 ## Prepare and verify locally
 
@@ -52,7 +52,11 @@ The [0.5.0 release plan](docs/RELEASE_0.5.0.md#build-and-verification-order) add
 
 ### Candidate and regression checks
 
-For 0.4.2, use disposable profiles and synthetic originals. Run the new workflows in all three engines.
+For 0.4.3, repeat the [two 0.4.2 reproductions](docs/RELEASE_0.5.0.md#before-05--keep-the-board-predictable) at 1024, 1280 and 1440 px. Check related placement beside a clear reference and below obstructed images or folders. Drag back onto occupied space, confirm the warning, change a checkbox in Review and verify that stale consent cannot commit. Confirm that Move below retains the chosen subset.
+
+Pan away before Undo. Check exact restored coordinates and unchanged zoom, then return to the previous view. Reveal a mixed selection without adding an Undo entry. Undo a removal from another board and confirm that the board changes only when requested. Verify Download project copy and Export separately. Rehearse upgrades from the published build, including the 0.4.2 changes if that candidate was skipped.
+
+Retain the 0.4.2 checks. Use disposable profiles and synthetic originals. Run the new workflows in all three engines.
 
 ```sh
 npx playwright test e2e/in-place-add.spec.ts e2e/sorting-paths.spec.ts e2e/board-starter.spec.ts e2e/board-suggestions.spec.ts

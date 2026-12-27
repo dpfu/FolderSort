@@ -20,12 +20,13 @@ type Choices = Shared & {
   onToggle: (id: string) => void;
   onAccept: () => void;
   collection?: boolean;
+  blocked?: boolean;
 };
 
 const pageSize = 48;
 const waiting = (image: LibraryImage) => image.categoryId === null && image.rootOnBoard === false;
 
-export function ImageChoices({ title, hint, destination, images, thumbnails, busy, selected, onToggle, onAccept, onClose, collection }: Choices) {
+export function ImageChoices({ title, hint, destination, images, thumbnails, busy, selected, onToggle, onAccept, onClose, collection, blocked }: Choices) {
   const [query, setQuery] = React.useState('');
   const [page, setPage] = React.useState(0);
   const search = query.trim().toLowerCase();
@@ -65,7 +66,7 @@ export function ImageChoices({ title, hint, destination, images, thumbnails, bus
     </div>
     <div className="image-choices__actions">
       <button type="button" onClick={onClose}>{collection ? 'Cancel' : 'Back to board'}</button>
-      <button type="button" disabled={busy || !selected.size} onClick={onAccept}>Add {selected.size} to {destination}</button>
+      <button type="button" disabled={blocked || busy || !selected.size} onClick={onAccept}>Add {selected.size} to {destination}</button>
     </div>
   </Modal>;
 }

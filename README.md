@@ -6,7 +6,7 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 [Roadmap](ROADMAP.md) / [Changelog](CHANGELOG.md) / [Release process](RELEASING.md)
 
-**Folder Sort 0.4.2 (local candidate)** keeps sample rows aligned when you skip an image or move a preview. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
+**Folder Sort 0.4.3 (local candidate)** keeps related images clear of earlier work and helps you find a selection or the result of Undo. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
 
 **In planning.** [Folder Sort 0.5.0 / Beautiful Human Interface Edition](docs/RELEASE_0.5.0.md) will focus on reviewing names across several folders while keeping the board in view.
 
@@ -18,13 +18,17 @@ An empty project offers **Random sample**, **Choose an image** and **Browse all*
 
 The camera pans first and zooms out when necessary to show the previous sample and the new preview. If you reduce the quantity, the preview can return to its original scale. Manual zoom and pan take priority. You can pan to another part of the board and choose **Bring sample here**. If the sample overlaps existing work, move it or choose **Move below**. Escape cancels the preview and restores the earlier view unless you navigated manually. One Undo reverses the addition.
 
-Select one image and press **+**, or select several images on the same board and choose **Find similar**. Color works without a model. Subject requires CLIP. Each candidate is ranked by its closest selected example. The first group starts beside the example. Further groups follow the last batch for the same selection. If the previews cannot all be inspected together, choose **Review** to see a scrollable list. Uncheck any image to skip it for this batch only. **Add** places the included images. One **Undo** reverses the batch.
+Select one image and press **+**, or select several images on the same board and choose **Find similar**. Color works without a model. Subject requires CLIP. Each candidate is ranked by its closest selected example. The first group starts to the right of the example when clear. If images or folders block that space, the preview moves together to a clear row below. Further groups follow the last batch for the same selection. If the previews cannot all be inspected together, choose **Review** to see a scrollable list. Uncheck any image to skip it for this batch only. **Add** places the included images. One **Undo** reverses the batch.
+
+If you drag related images over existing work, **Move below** clears the obstruction. Choose **Allow overlap** only for deliberate layering. Changing the position or included images requires fresh confirmation. Both Add and Review use the same draft.
 
 ## Move a selection on the board
 
 1. Shift-click images and folder tiles, or choose **Select** and draw a box. On touchscreens, choose **Select** and tap the items. A green check marks each selected item.
 2. With folders selected, choose **Done** if Select mode is active. Drag a selected image or a folder header to move everything together. You can also choose **Arrange** and pick **Row**, **Column** or **Collage**.
 3. Press Escape to cancel a drag. Use **Undo** to restore the previous positions after a move.
+
+Click the selected count to **Show selection** on the current board. This can zoom out to show the group. **Fit board** includes everything on the board. If Undo restores items entirely out of sight, the view pans to them at the current zoom. Choose **Back to previous view** to return. For items restored on another board, choose **Show in** followed by its name.
 
 A folder counts as one tile. Its contents and internal layout stay intact. Dropping a mixed selection over another folder only changes positions on the current board. To change assignments, deselect the folders and work with images alone.
 
@@ -35,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-Use **Save project** to download a `.sortboard` file and **Open project** to continue in another browser or device. It includes original images, folders, board positions, saved views, browser preferences and sorting shortcuts. Existing project backup ZIPs still open.
+Changes save automatically in this browser. Use **Download project copy** to download a `.sortboard` file and **Open project** to continue in another browser or device. It includes original images, folders, board positions, saved views, browser preferences and sorting shortcuts. Existing project backup ZIPs still open.
 
 Use **Export** for original images arranged in folders with an assignments CSV, board PNGs, or the folder structure as Markdown/JSON. These are research outputs; the `.sortboard` file is the resumable project.
 

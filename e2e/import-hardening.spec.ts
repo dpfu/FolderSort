@@ -104,7 +104,7 @@ test('creating a new project stops an earlier directory scan before committing i
   await page.getByRole('textbox', { name: 'New project name', exact: true }).fill('Next study');
   await page.getByRole('button', { name: 'New project', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Next study', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save project', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Download project copy', exact: true })).toBeEnabled();
   const count = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>(resolve => { const request = indexedDB.open('sortboard-image-library-minimal', 2); request.onsuccess = () => resolve(request.result); });
     const count = await new Promise<number>(resolve => { const request = db.transaction('images').objectStore('images').count(); request.onsuccess = () => resolve(request.result); }); db.close(); return count;

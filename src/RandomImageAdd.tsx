@@ -8,7 +8,7 @@ import { capturePreviewFrameExit } from './previewFrame';
 import { previewBounds } from './previewView';
 import SampleGrip from './SampleGrip';
 import { useFollowRows, type PreviewCamera } from './useFollowRows';
-import { clearRow, footprint, overlaps, previousRow, translateSlots, type PlacedRow } from './followRows';
+import { clearRow, footprint, occupiedTiles, overlaps, previousRow, translateSlots, type PlacedRow } from './followRows';
 import type { BoardBounds } from './pileLayout';
 import { placeAnchoredBatch, readIntakeView } from './imageIntakeLayout';
 import { MAX_RANDOM_BATCH } from './useRootIntake';
@@ -39,7 +39,7 @@ export default function RandomImageAdd({ candidateIds, count, board, pane, zoom,
   const available = candidateIds.filter(allowed);
   const layoutKey = [...positions].filter(([id]) => !owned.current.has(id)).map(([id, point]) => `${id}:${point.x}:${point.y}`).join('|') + groupLayoutKey;
   const camera = useFollowRows({ board, pane, zoom, onFrame }, state.data.slots, () => 54);
-  const occupied = React.useMemo(() => [...groups, ...Array.from(positions.values(), point => ({ ...point, width: 172, height: 172 }))], [positions, groups]);
+  const occupied = React.useMemo(() => occupiedTiles(positions, groups), [positions, groups]);
   const conflict = retained.some(p => occupied.some(r => overlaps(p, r)));
   const move = (point: Point) => session.update(batch => ({ ...batch, slots: translateSlots(batch.slots, point) }));
   const center = () => {

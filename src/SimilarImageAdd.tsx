@@ -2,7 +2,7 @@ import type { BoardEdit } from './boardEdit';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import PreviewAccept from './PreviewAccept';
-import { previousRow, translateSlots, type PlacedRow } from './followRows';
+import { occupiedTiles, overlaps, previousRow, relatedRow, translateSlots, type PlacedRow } from './followRows';
 import { useFollowRows, type PreviewCamera } from './useFollowRows';
 import { draftColumns, previewBounds } from './previewView';
 import { GripVertical, Plus, X } from 'lucide-react';
@@ -23,7 +23,7 @@ import './board-suggestions.css';
 
 export type SimilarityMethod = 'clip' | 'color';
 type Point = { x: number; y: number };
-type Draft = { batch: PreviewBatch<SimilarMatch>; cohort?: string; origin?: Point; movement?: { pointerId: number; point: Point; origin: Point } };
+type Draft = { batch: PreviewBatch<SimilarMatch>; cohort?: string; origin?: Point; reference?: Point; movement?: { pointerId: number; point: Point; origin: Point } };
 const emptyDraft = (): Draft => ({ batch: emptyPreviewBatch() });
 type Props = PreviewPlacementActions & PreviewCamera & {
   openRequest?: number; onOpenRequestHandled?: () => void;
@@ -54,6 +54,7 @@ export default function SimilarImageAdd(props: Props) {
   const count = Math.min(12, props.count);
   const [choice, setChoice] = React.useState<SimilarityMethod>(method);
   const [draftAnnouncement, setDraftAnnouncement] = React.useState('');
+  const [placementError, setPlacementError] = React.useState('');
   const draggingDraft = !!state.data.movement;
   const dockOffset = React.useRef<Point>({ x: 0, y: 0 });
   const cache = React.useRef(new Map<string, Promise<SimilarMatch[]>>());
@@ -68,6 +69,11 @@ export default function SimilarImageAdd(props: Props) {
   const visibleMoves = moves.filter(move => visibleIds.has(move.id));
   const retainedIds = new Set(previewMoves(state.data.batch, true).map(move => move.id));
   const retainedMatches = visibleMatches.filter(match => retainedIds.has(match.id)), retainedMoves = visibleMoves.filter(move => retainedIds.has(move.id));
+  const occupied = React.useMemo(() => occupiedTiles(positions, groups), [positions, groups]);
+  const conflicts = retainedMoves.filter(move => occupied.some(tile => overlaps(move, tile))).length;
+  // Consent belongs only to the exact draft shown, including the checked subset.
+  const [approved, setApproved] = React.useState<typeof state.data.batch>();
+  const blocked = conflicts > 0 && approved !== state.data.batch;
   const batchKey = JSON.stringify([scopeId, props.examples]);
   const choiceCopy = similarityCopy[choice];
 
@@ -75,9 +81,13 @@ export default function SimilarImageAdd(props: Props) {
   React.useEffect(() => () => { latest.current.onThumbnails([]); }, []);
   const columns = React.useRef(3);
   const camera = useFollowRows(props, visibleMoves, () => (panel.current?.offsetHeight ?? 0) + 20);
-  const toggle = (id: string) => session.update(draft => ({ ...draft, batch: togglePreview(draft.batch, id) }));
+  const toggle = (id: string) => {
+    setPlacementError('');
+    session.update(draft => ({ ...draft, batch: togglePreview(draft.batch, id) }));
+  };
   const close = useStableCallback((restoreFocus = false) => {
     if (session.accepting) return;
+    setApproved(undefined);
     camera.finish(session.accepted);
     if (!session.close(emptyDraft())) return;
     latest.current.onThumbnails([]);
@@ -86,7 +96,7 @@ export default function SimilarImageAdd(props: Props) {
   const load = useStableCallback(async (next: SimilarityMethod, amount: number) => {
     if (next === 'clip' && !latest.current.clipEnabled) return;
     const task = session.load(); if (!task) return;
-    setChoice(next); setDraftAnnouncement('');
+    setChoice(next); setDraftAnnouncement(''); setPlacementError('');
     const cacheKey = next;
     try {
       let pending = cache.current.get(cacheKey);
@@ -104,9 +114,13 @@ export default function SimilarImageAdd(props: Props) {
       // A fresh empty search has no slots. Vacancies left by successful drops
       // keep their positions/history so Undo can restore them.
       const slotCount = previous.slots.length ? amount : Math.min(amount, result.length);
-      const batch = resizePreview({ ...previous, pool: result },
-        placeAnchoredBatch(Array.from({ length: slotCount }, (_, i) => String(i)), origin, columns.current), id => allowed(latest.current.images.get(id)));
-      session.resolve(task, { ...current, batch, cohort: cacheKey }, result.length ? '' : 'No images available in this search.');
+      const grid = placeAnchoredBatch(Array.from({ length: slotCount }, (_, i) => String(i)), origin, columns.current);
+      const points = current.batch.slots.length ? grid : relatedRow(grid, occupied, current.reference);
+      // Expanding a draft at a world edge can translate all its slots together.
+      const slots = previous.slots.slice(0, points.length).map((slot, i) => ({ ...slot, x: points[i].x, y: points[i].y }));
+      const batch = resizePreview({ slots, pool: result }, points, id => allowed(latest.current.images.get(id)));
+      const start = points[0] ?? origin;
+      session.resolve(task, { ...current, origin: { x: start.x, y: start.y }, batch, cohort: cacheKey }, result.length ? '' : 'No images available in this search.');
       latest.current.onThumbnails(previewMoves(batch).map(move => move.id));
       if (!result.length) cache.current.delete(cacheKey);
     } catch (cause) {
@@ -122,13 +136,13 @@ export default function SimilarImageAdd(props: Props) {
     const previous = previousRow(batches.get(batchKey) || [], positions);
     const origin = nextSuggestionOrigin(reference, previous);
     columns.current = draftColumns(pane.current ? previewBounds(pane.current).width : 0, zoom);
-    if (!session.show({ ...emptyDraft(), origin })) return;
+    if (!session.show({ ...emptyDraft(), origin, reference: previous ? undefined : reference })) return;
     camera.begin(previous?.points ?? [reference]);
     dockOffset.current = { x: 0, y: 0 }; setDraftAnnouncement(''); void load(method, count);
     if (focusControls) requestAnimationFrame(() => panel.current?.querySelector('select')?.focus({ preventScroll: true }));
   };
   const accept = async () => {
-    if (disabled || !retainedMatches.length || retainedMoves.length !== retainedMatches.length) return;
+    if (disabled || blocked || !retainedMatches.length || retainedMoves.length !== retainedMatches.length) return;
     const task = session.accept(); if (!task) return;
     const finishFrame = capturePreviewFrameExit(previews.current);
     try {
@@ -215,10 +229,22 @@ export default function SimilarImageAdd(props: Props) {
   }, [open, loading, state.data.batch.slots.length]);
 
   const moveDraft = (point: Point) => {
+    setPlacementError('');
     session.update(draft => {
       const slots = translateSlots(draft.batch.slots, point);
       return { ...draft, origin: { x: slots[0].x, y: slots[0].y }, batch: { ...draft.batch, slots } };
     });
+  };
+  const moveBelow = () => {
+    const slots = relatedRow(state.data.batch.slots, occupied);
+    if (!slots.length || slots.some(slot => occupied.some(tile => overlaps(slot, tile)))) {
+      setPlacementError('No space below. Drag the group to another area.');
+      return;
+    }
+    dockOffset.current = { x: 0, y: 0 };
+    moveDraft(slots[0]);
+    camera.follow(slots);
+    panel.current?.querySelector<HTMLButtonElement>('.board-suggestions__grip')?.focus({ preventScroll: true });
   };
   const pointerPoint = (event: React.PointerEvent): Point | undefined => {
     const canvas = board.current?.querySelector<HTMLElement>('[data-testid="board-canvas"]'), bounds = canvas?.getBoundingClientRect();
@@ -245,9 +271,21 @@ export default function SimilarImageAdd(props: Props) {
     {open && <BoardImagePreviews host={canvasHost} previewRef={previews} moves={visibleMoves} images={images} urls={urls}
       thumbnails={thumbnailCache} label="Previewed suggestions" slots={state.data.batch.slots} disabled={disabled || loading || adding} zoom={zoom}
       onToggle={toggle} onDrop={(id, point, anchor) => placeOne(id, () => latest.current.onPlace(id, point, anchor))}
-      onView={props.onViewPreview} onAddOne={(id, point) => placeOne(id, () => latest.current.onPlaceInto(id, scopeId, point))} onMoveOne={id => props.onMovePreview(id, destination => placeOne(id, () => latest.current.onPlaceInto(id, destination)))} onHover={props.onHover} />}
+      onView={props.onViewPreview} onAddOne={(id, point) => {
+        if (occupied.some(tile => overlaps(point, tile)) && (approved !== state.data.batch || !retainedIds.has(id))) {
+          setPlacementError('Include this image and allow overlap, or move the group first.');
+          return Promise.resolve(false);
+        }
+        return placeOne(id, () => latest.current.onPlaceInto(id, scopeId, point));
+      }} onMoveOne={id => props.onMovePreview(id, destination => placeOne(id, () => latest.current.onPlaceInto(id, destination)))} onHover={props.onHover} />}
     {open && portal && createPortal(<section ref={panel} id={id} role="region" aria-label="Similar image suggestions" className={'board-suggestions' + (draggingDraft ? ' is-moving' : '')}
       aria-busy={loading || adding} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+      {conflicts > 0 && !loading && <div className="board-suggestions__overlap">
+        <span role="status">{conflicts} {conflicts === 1 ? 'image overlaps' : 'images overlap'} existing work.</span>
+        <button type="button" disabled={disabled || adding} onClick={moveBelow}>Move below</button>
+        <label><input type="checkbox" checked={!blocked} disabled={disabled || adding}
+          onChange={event => { setPlacementError(''); setApproved(event.target.checked ? state.data.batch : undefined); }} /> Allow overlap</label>
+      </div>}
       {props.examples.length > 1 && <div className="board-suggestions__summary">Closest to any of {props.examples.length} selected examples</div>}
       <div className="board-suggestions__controls">
         <button type="button" className="board-suggestions__grip" aria-label="Move suggestions" title="Drag suggestions · Arrow keys to move, Shift for larger steps"
@@ -287,10 +325,11 @@ export default function SimilarImageAdd(props: Props) {
         </select>
         <PreviewAccept className="board-suggestions__accept" previews={previews} pane={pane} images={images} thumbnails={thumbnailCache}
           moves={visibleMoves} retained={retainedMoves} destination={props.destination} busy={disabled} adding={adding} loading={loading}
-          onToggle={toggle} onAccept={accept} />
+          blocked={blocked} onToggle={toggle} onAccept={accept} />
         <button type="button" className="board-suggestions__close" aria-label="Close similar image suggestions" title="Dismiss suggestions" disabled={adding} onClick={() => close(true)}><X size={16} /></button>
       </div>
-      {!!draftAnnouncement && !loading && !notice && <span className="sorting-workspace__visually-hidden" role="status">{draftAnnouncement}</span>}
+      {placementError && <p className="board-suggestions__notice" role="status">{placementError}</p>}
+      {!!draftAnnouncement && !loading && !notice && !blocked && <span className="sorting-workspace__visually-hidden" role="status">{draftAnnouncement}</span>}
       {!loading && !notice && !draftAnnouncement && <span className="sorting-workspace__visually-hidden" role="status">{retainedMoves.length} of {visibleMoves.length} images included.</span>}
       {(loading || notice) && <p role="status" className="board-suggestions__notice">{loading ? 'Finding images…' : notice}
         {!loading && <button type="button" disabled={disabled} onClick={() => { cache.current.clear(); void load(choice, count); }}>Try again</button>}

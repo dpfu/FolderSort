@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3 / Unreleased
+
+- Related suggestions move together below the example when existing work blocks the space to its right. Choose **Move below** or explicitly **Allow overlap** for a conflicting draft.
+- Use the selected count to **Show selection**. Undo reveals offscreen results at the same scale and offers **Back to previous view**. For a different board, choose whether to follow the restored items.
+- **Saved in this browser** confirms a local board write. **Download project copy** creates a resumable .sortboard file. Export remains separate.
+- Includes the 0.4.2 candidate changes below. Storage, saved project and export formats are unchanged.
+
 ## 0.4.2 / Unreleased
 
 - Skipping the first image keeps the next row aligned with the preview. This applies to random samples and related images.

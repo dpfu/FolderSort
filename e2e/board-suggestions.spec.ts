@@ -261,3 +261,46 @@ test('related suggestions keep the preview column when the first match is skippe
   expect(following.x).toBe(initial[0].x);
   expect(following.y).toBe(initial[0].y + 196);
 });
+
+test('Undo in a different folder offers navigation and leaves the current board open', async ({page}) => {
+  await seed(page);
+  await createBoardStash(page);
+  const name = page.getByRole('textbox', { name: 'Folder name', exact: true });
+  await name.fill('Reference'); await name.press('Enter'); await idle(page);
+  const open = page.getByRole('button', { name: 'Open folder Reference', exact: true });
+  await open.click(); await idle(page);
+  const card = board(page).locator('.card');
+  await card.click();
+  const before = await records(page);
+  await page.getByRole('button', {name:'Remove from “Reference”',exact:true}).click();
+  await idle(page);
+  await page.getByRole('button',{name:'Back to Staging',exact:true}).click(); await idle(page);
+  await page.getByRole('button',{name:'Undo remove from folder',exact:true}).click(); await idle(page);
+  await expect(open).toBeVisible();
+  await page.getByRole('button',{name:'Show in Reference',exact:true}).click();
+  await idle(page);
+  await expect(card).toBeInViewport({ratio:.99});
+  expect(await records(page)).toEqual(before);
+});
+
+test('reviewing a crowded draft cannot accept a newly rechecked overlap', async ({page}) => {
+  await page.setViewportSize({width:390,height:844}); await seed(page,80,18); await openColor(page);
+  const before = await records(page);
+  await controls(page).getByLabel('Number of suggestions').selectOption('12');
+  await expect(previews(page)).toHaveCount(12);
+  await expect(controls(page)).toHaveAttribute('aria-busy','false');
+  const grip = controls(page).getByRole('button',{name:'Move suggestions'});
+  await grip.focus();
+  for (let i=0; i<4; i++) await grip.press('Shift+ArrowLeft');
+  await expect(controls(page).getByLabel('Allow overlap')).toBeVisible();
+  await previews(page).first().getByRole('checkbox').press('Space');
+  await controls(page).getByRole('button',{name:'Review 12'}).click();
+  const dialog = page.getByRole('dialog',{name:'Review images'});
+  await dialog.locator('[aria-pressed=false]').first().click();
+  await expect(dialog.getByRole('button',{name:'Add 12 to Staging'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Back to board'}).click();
+  await controls(page).getByRole('button',{name:'Move below'}).click();
+  await expect(controls(page).getByLabel('Allow overlap')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  expect(await records(page)).toEqual(before);
+});

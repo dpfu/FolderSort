@@ -73,7 +73,7 @@ export default function LibraryApp() {
     onError: setError, onSaved: () => setError(''), onMessage: setMessage, onSaving: setBoardSaves,
     remember: history.remember, invalidateFrom: history.invalidateFrom });
 
-  const { run, refreshAfterCommit, undoRecent, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
+  const { run, refreshAfterCommit, undoRecent, restoredTiles, saveAssignments, createStash, renameStash, deleteEmptyStash, moveFolder, changeClipEnabled } = useProjectCommands({
     library, operations, history, boardSaves, setSelected, refresh, setError, setMessage });
 
   const { cancelDiscovery, pendingImport, setPendingImport, ingest, beginImport, drop, importZip, importFolder, exportSorted, exportBackup } = useProjectTransfers({
@@ -154,7 +154,7 @@ export default function LibraryApp() {
       if (!snapshot) return;
       setSelected(undefined);
       setMessage('Image deleted from this project.');
-      history.remember({ projectId: snapshot.image.projectId, kind: 'delete', message: `Deleted ${selected.path.split('/').at(-1)} from this project.`, detail: 'Your original file is kept. Undo restores the image and its folder and position.', label: 'Undo delete', restored: 'Image restored to the project.', restore: () => restoreRemovedImage(snapshot) });
+      history.remember({ projectId: snapshot.image.projectId, kind: 'delete', reveal: { images: [snapshot.image.id] }, message: `Deleted ${selected.path.split('/').at(-1)} from this project.`, detail: 'Your original file is kept. Undo restores the image and its folder and position.', label: 'Undo delete', restored: 'Image restored to the project.', restore: () => restoreRemovedImage(snapshot) });
       await refreshAfterCommit();
     });
   }} /> : null;
@@ -179,7 +179,7 @@ export default function LibraryApp() {
       onBack={() => { showProject(); setMessage(''); window.requestAnimationFrame(() => window.scrollTo(0, 0)); }}
       onOpenImage={(image, context) => { reviewImage(image, context); }}
       onBackup={format => void exportBackup(format)} initialBrowser={initialBrowser} initialStashId={initialStashId} importedImageIds={importedImageIds}
-      onAssign={saveAssignments} onRememberAction={history.remember} undo={!selected ? undoView : undefined}
+      onAssign={saveAssignments} onRememberAction={history.remember} restoredTiles={restoredTiles} reviewing={!!selected} undo={!selected ? undoView : undefined}
       onCreateStash={createStash}
       onPrepareStash={async (id, width) => {
         const task = operations.begin('prepare-folder', 'Arranging folder…');
