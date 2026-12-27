@@ -96,6 +96,17 @@ CLIP progress, statistics, pause, retry and rebuild live in **Project settings**
 - Save the camera with the current folder's browser preferences. Coalesce gesture updates to animation frames and preserve thumbnail virtualization.
 - Scope native-zoom suppression to the workspace. Do not add a global `user-scalable=no` or `maximum-scale` viewport restriction. Browser/OS accessibility magnification is outside the app's control.
 
+## Interface principles
+
+Use **perceived stability** as a design and review criterion. A researcher should be able to point to the current selection, predict the next action and find its result. These are design targets. The [0.5.0 plan](RELEASE_0.5.0.md) identifies gaps in the current workspace.
+
+- **Respect the arrangement.** Keep existing images and folder anchors fixed when tools open. If a change needs to be revealed, pan only as far as necessary, preserve context and yield to manual navigation. Keep navigation separate from edit history.
+- **Show the consequence.** Distinguish a draft from a committed change. Show the destination, item count and operation that Undo will reverse. Keep manual work possible when computational help is off or unavailable.
+- **Make interaction visible.** Show the active tool near the affected work. Pair color with a check, outline or text. Keep keyboard focus visible, restore it on dismissal and provide a touch alternative to hover. Respect reduced motion.
+- **Give images priority.** Use neutral surfaces, consistent system typography and a restrained accent. Reserve translucency for controls where contrast remains sufficient. Never tint or crop a research image to indicate state.
+
+These principles adapt Apple's [Macintosh guidelines on modes](https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_I_1985.pdf#page=41), [scrolling and split views](https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_I_1985.pdf#page=61), [perceived stability](https://andymatuschak.org/files/papers/Apple%20Human%20Interface%20Guidelines%201987.pdf#page=22), [color](https://andymatuschak.org/files/papers/Apple%20Human%20Interface%20Guidelines%201987.pdf#page=46) and [Undo](https://vintageapple.org/macprogramming/pdf/Macintosh_Human_Interface_Guidelines_1992.pdf#page=134) to a browser workspace.
+
 ## Visual structure
 
 Use the [free-board visualization](https://foldersort-free-stashes.daniel-pfurtscheller.chatgpt.site/) as the desktop visual reference.
@@ -240,7 +251,7 @@ Use the selected-image picker to preview related images. The image browser can o
 Create-on-board uses **Untitled folder**, with suffixes for duplicate names, and does not open a naming input. Explicit optional `unnamed` and `namingPrompted` flags distinguish a default name from a researcher deliberately choosing the same words. First entry into an unnamed folder opens a compact nonmodal naming panel anchored to the title. Three candidate names are ranked by mean cosine similarity across every readable image in that folder branch, using the documented vocabulary in `folderLabels.ts`; these are vocabulary-based suggestions, not generated captions. The first is selected; arrows choose, typing edits, Enter saves and Escape keeps the folder untitled. Dismissal is remembered; its title reopens the panel. Named folders do not prompt. CLIP being disabled or unavailable still permits manual naming. The existing v2 manifest accepts and preserves the optional flags, and old manifests need no migration.
 
 - **Random sample** opens a preview. Change the count or choose **Try other random images** before accepting. If the board is crowded, choose **Review** to check every image before adding.
-- Existing image positions and folder anchors never change when adding. Only a related draft may pan the view. A random draft uses the current view. Acceptance preserves the displayed positions.
+- Existing image positions and folder anchors never change when adding. Both related previews and random samples can adjust the view. Manual navigation takes priority. Acceptance preserves the displayed positions.
 - One shared dashed frame with a faint tint identifies the whole preview batch. Accepting fades only that decorative frame over 220 ms; the photos become opaque with a tiny 2 px lift and settle. Saved card frames stay at their previewed coordinates and can be dragged immediately. The fading frame never intercepts input. Dismissal removes it immediately, and reduced motion skips the fade and settling effects.
 - The selected image's +/− controls stay inside the visible board. They flip to the photo's left when its right edge has no space, with no image movement or camera adjustment.
 - Leave 6 px around the preview frame and 12 px between related cells. Keep controls within the visible board at each zoom.

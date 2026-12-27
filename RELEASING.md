@@ -44,6 +44,14 @@ The upgrade test downloads the published manifest and checks the revision, file 
 
 The old app imports two synthetic projects and moves a folder tile. The test switches the served build and reloads in place. It compares records, original bytes, the active project, folder relationships, assignments, image and folder positions and a browser preference, saves the active project, reloads and switches projects. Derived preview data is excluded. Extend the fixtures and assertions before changing the schema or doing an intentional repair. Also test repair cases separately, including collisions, corrupt input and missing originals.
 
+### Interface review
+
+For workspace changes, use the [interface principles](docs/WORKFLOW.md#interface-principles) alongside the storage checks. Compare the same synthetic board before preview, after confirmation, after Undo and after reload. Check which items are visible as well as which positions were saved. Record any deliberate camera change separately from a change to the arrangement.
+
+The [0.5.0 release plan](docs/RELEASE_0.5.0.md#build-and-verification-order) adds checks for manual and assisted naming, rollback, visual continuity and existing browser projects. Distinguish mocked inference from real model results and touch emulation from physical device checks.
+
+### Candidate and regression checks
+
 For 0.4.2, use disposable profiles and synthetic originals. Run the new workflows in all three engines.
 
 ```sh

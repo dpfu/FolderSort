@@ -8,6 +8,8 @@ Sort images into folders and subfolders, then export the originals in that struc
 
 **Folder Sort 0.4.2 (local candidate)** keeps sample rows aligned when you skip an image or move a preview. Open Help on either screen to check the running version. Projects live in the browser profile and site where you created them. Keep a saved copy before changing browsers or clearing site data.
 
+**In planning.** [Folder Sort 0.5.0 / Beautiful Human Interface Edition](docs/RELEASE_0.5.0.md) will focus on reviewing names across several folders while keeping the board in view.
+
 ## Start or continue sorting
 
 An empty project offers **Random sample**, **Choose an image** and **Browse all**. You can also skip this screen. Use **Add images** at the bottom of Staging to return to any of these actions. Opening a collection or selecting an example leaves the project unchanged until you add images.

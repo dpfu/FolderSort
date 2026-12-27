@@ -44,12 +44,23 @@ Validate both manual and assisted passes on the same collection. Include edge po
 
 **Local candidate.** Keep rows aligned through repeated exclusions. Restore the opening scale when a smaller preview fits and preserve manual navigation. Keep the handle under the pointer during a drag. Test the same sequence on a laptop and a landscape tablet, including a change of orientation. Row history still lasts for one workspace session.
 
-## Toward 1.0 / Research questions
+## 0.4.3 / Keep work in sight
 
-These are topics for trials. Their sequence and release numbers remain open.
+**Planned fixes.** Keep related previews clear of existing images and folder tiles. Reveal an offscreen result after Undo and let researchers locate a selection without fitting the entire board. Distinguish saving in this browser from downloading a project copy and exporting research outputs. See the [reproductions and expected behavior](docs/RELEASE_0.5.0.md#before-05--keep-the-board-predictable).
 
-- **How did the categories evolve?** Try folder descriptions, short memos and named snapshots. Check whether researchers can reconstruct a split, merge or reassignment across sessions. Keep private notes out of shared exports by default.
-- **Would proposed groups help?** Explore optional clusters, preliminary sorting and suggested names alongside a manual arrangement. Study whether early suggestions steer interpretation. Researchers must be able to inspect, revise and discard a proposal without disturbing their own work.
+## 0.5.0 / Beautiful Human Interface Edition
+
+**Planned release.** After arranging images by hand, review names for several untitled folders in place. Compare built-in suggestions with study terms, edit or skip individual drafts and apply the chosen names together. One Undo restores the previous names. Manual naming stays available with CLIP off.
+
+Carry the same visual language through the project screen, workspace, image browser and naming inspector. Keep the images prominent and preserve spatial landmarks. See the [release plan and acceptance checks](docs/RELEASE_0.5.0.md) and [interface principles](docs/WORKFLOW.md#interface-principles).
+
+## After 0.5.0 / Research trials
+
+The following targets are provisional. A trial can change the sequence or scope.
+
+- **0.5.1 / Pin and compare trial.** Hold one reference in view while browsing another folder. Return to the original board, selection and scale without copying or moving images. Evaluate the prototype before assigning a public feature release.
+- **0.6.0 / How did the categories evolve?** Try folder descriptions, short memos and named snapshots. Follow an image through a split, merge or reassignment across sessions. Keep replay read-only and private notes out of shared exports by default.
+- **Toward 1.0 / Would proposed groups help?** Explore optional clusters and preliminary sorting alongside a manual arrangement. Study whether early suggestions steer interpretation. Researchers must be able to inspect, revise and discard a proposal without disturbing their own work.
 
 ## 1.0 / Validated research use
 
