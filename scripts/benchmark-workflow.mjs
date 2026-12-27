@@ -466,7 +466,7 @@ async function runUI(branch, pair, warmup) {
     await measure('acceptRandom3', async () => {
       await page
         .getByRole('region', { name: 'Random image previews', exact: true })
-        .getByRole('button', { name: 'Add 3', exact: true })
+        .getByRole('button', { name: 'Place 3 here', exact: true })
         .click();
       await idle(page);
       await expect(page.locator('[data-suggestion-preview]')).toHaveCount(0);

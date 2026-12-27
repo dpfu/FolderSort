@@ -36,6 +36,10 @@ This version limits mixed selections to layout on one board. Moving a mixed sele
 
 Validate both manual and assisted passes on the same collection. Include edge positions, small screens, keyboard and touch, cancel, Undo and reopening a browser-local project after an upgrade. Check that researchers can predict what will move and can resume manual work at any time.
 
+## 0.4.1 / Follow rows
+
+**Local candidate.** Repeated samples should occupy predictable rows without scattering new images into gaps between existing groups. The preview stays movable until confirmation. Follow the latest rows with the camera while preserving manual navigation and existing positions. Test both the six-sample sequence and a deliberate change of location.
+
 ## Toward 1.0 / Research questions
 
 These are topics for trials. Their sequence and release numbers remain open.

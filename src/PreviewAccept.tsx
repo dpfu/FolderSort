@@ -17,6 +17,8 @@ type Props = {
   destination: string;
   busy: boolean;
   loading?: boolean;
+  placement?: boolean;
+  blocked?: boolean;
   adding: boolean;
   className: string;
   onToggle: (id: string) => void;
@@ -25,7 +27,7 @@ type Props = {
 
 /** The review list edits the board's draft, including any previous exclusions. */
 export default function PreviewAccept({ previews, pane, images, thumbnails, moves, retained, destination,
-  busy, loading, adding, className, onToggle, onAccept }: Props) {
+  busy, loading, adding, placement, blocked, className, onToggle, onAccept }: Props) {
   const [review, setReview] = React.useState(false);
   const [crowded, setCrowded] = React.useState(false);
   const check = () => !!previews.current && !!pane.current && needsReview(previews.current, pane.current);
@@ -52,9 +54,9 @@ export default function PreviewAccept({ previews, pane, images, thumbnails, move
   }, [moves, review]);
   const disabled = busy || adding || !!loading;
   const label = loading ? 'Finding…' : !moves.length ? 'No suggestions' :
-    crowded ? 'Review ' + moves.length : 'Add ' + retained.length;
+    crowded ? 'Review ' + moves.length : placement ? 'Place ' + retained.length + ' here' : 'Add ' + retained.length;
   return <>
-    <button type="button" className={className} disabled={disabled || !moves.length || (!crowded && !retained.length)}
+    <button type="button" className={className} disabled={blocked || disabled || !moves.length || (!crowded && !retained.length)}
       title={label + ' / ' + destination}
       onClick={() => { if (crowded || check()) setReview(true); else onAccept(); }}>
       {loading || adding ? <LoaderCircle size={16} className="is-spinning" /> : !crowded && <Plus size={17} />}{label}

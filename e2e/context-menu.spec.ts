@@ -121,7 +121,7 @@ for (const random of [false, true]) test(`${random ? 'random' : 'related'} previ
   const slots = () => previews.evaluateAll(nodes => nodes.map(el => ({ id: (el as HTMLElement).dataset.suggestionPreview!, x: parseFloat((el as HTMLElement).style.left), y: parseFloat((el as HTMLElement).style.top), included: el.querySelector('input')!.checked })));
   const original = await slots(); const first = () => page.getByTestId('suggestion-' + original[0].id);
   await right(first()); await action(page, 'Exclude from batch').click(); await expect(first().getByRole('checkbox')).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Add 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: random ? 'Place 2 here' : 'Add 2', exact: true })).toBeVisible();
   const excluded = await slots(); await right(first()); await action(page, 'View image').click();
   const viewer = page.getByRole('dialog'); await expect(viewer).toBeVisible();
   const native = await viewer.locator('img').first().evaluate(el => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))); expect(native).toBe(true);

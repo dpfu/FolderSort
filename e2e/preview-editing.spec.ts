@@ -69,7 +69,7 @@ for (const method of ['random', 'color', 'clip']) test(`${method} previews toggl
   await seed(page); await open(page, method); const original = await slots(page), before = await records(page);
   await page.getByTestId('suggestion-' + original[1].id).click();
   await expect(page.getByTestId('suggestion-' + original[1].id).getByRole('checkbox')).not.toBeChecked();
-  await expect(controls(page, method === 'random').getByRole('button', { name: 'Add 2', exact: true })).toBeEnabled();
+  await expect(controls(page, method === 'random').getByRole('button', { name: method === 'random' ? 'Place 2 here' : 'Add 2', exact: true })).toBeEnabled();
   if (method === 'color') {
     const excluded = page.getByTestId('suggestion-' + original[1].id);
     await expect(excluded.locator('img')).toHaveCSS('opacity', '0.22');
@@ -78,11 +78,11 @@ for (const method of ['random', 'color', 'clip']) test(`${method} previews toggl
   }
   expect((await slots(page)).map(({ included, ...slot }) => slot)).toEqual(original.map(({ included, ...slot }) => slot));
   for (const id of [original[0].id, original[2].id]) await page.getByTestId('suggestion-' + id).getByRole('checkbox').uncheck();
-  await expect(controls(page, method === 'random').getByRole('button', { name: 'Add 0', exact: true })).toBeDisabled();
+  await expect(controls(page, method === 'random').getByRole('button', { name: method === 'random' ? 'Place 0 here' : 'Add 0', exact: true })).toBeDisabled();
   const first = page.getByTestId('suggestion-' + original[0].id).getByRole('checkbox'); await first.focus(); await first.press('Space');
   await page.getByTestId('suggestion-' + original[2].id).getByRole('checkbox').check();
   expect(await records(page)).toEqual(before);
-  await controls(page, method === 'random').getByRole('button', { name: 'Add 2', exact: true }).click(); await idle(page);
+  await controls(page, method === 'random').getByRole('button', { name: method === 'random' ? 'Place 2 here' : 'Add 2', exact: true }).click(); await idle(page);
   const after = await records(page);
   for (const index of [0, 2]) expect(after.find(image => image.id === original[index].id)).toMatchObject({ rootOnBoard: true, boardX: original[index].x, boardY: original[index].y });
   expect(after.find(image => image.id === original[1].id).rootOnBoard).toBe(false);
@@ -172,7 +172,7 @@ test('an exhausted pool leaves a vacant slot without duplicating or moving other
   await drag(page, original[0].id, await blankPoint(page)); await idle(page);
   await expect(cells(page)).toHaveCount(2);
   expect(await slots(page)).toEqual(original.slice(1));
-  await expect(controls(page, true).getByRole('button', { name: 'Add 2', exact: true })).toBeEnabled();
+  await expect(controls(page, true).getByRole('button', { name: 'Place 2 here', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Undo add images', exact: true }).click();
   await expect.poll(() => slots(page)).toEqual(original);
 });

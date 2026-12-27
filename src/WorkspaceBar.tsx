@@ -117,6 +117,7 @@ export default function WorkspaceBar(props: Props) {
           <p><b>Move images</b> — drop onto a folder, or use Move to folder. Moving to the open board puts images in that folder. Drag a folder’s top image out to move it to the current board.</p>
           <p><b>Move folders</b> — drag the header onto another folder or an ancestor breadcrumb. Or choose Move folder… in its menu. Images and subfolders stay together; Undo restores the previous location.</p>
           <p><b>Staging</b> — open Add images to preview a random sample, choose one image or browse all. Select staged images and choose Remove from staging, or drag them back into the browser. Images stay in the project.</p>
+          <p><b>Follow rows</b> — each random sample starts below the last one. Drag Move sample or use its arrow keys, then confirm the placement. Pan and choose Bring sample here to start elsewhere. Escape cancels the preview.</p>
           <p><b>Find similar</b> — use + on one image or select several images and choose Find similar. Each match uses its closest example. Review crowded batches in a list. Unchecking skips an image for this batch only.</p>
           <p><b>Open a folder</b> — click its preview or image count. Use the breadcrumbs to return to its parent. You can also drop images on the parent breadcrumb to move them there.</p>
           <p>Staging is a working board for unsorted images. Add images to compare them; remove them to return them to the waiting queue. Folders contain images and subfolders.</p>

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { SUGGESTION_GAP } from './imageIntakeLayout';
 import type { MotionValue } from 'framer-motion';
 
 /** Keep the selected photo's controls reachable without moving the photo or camera. */
@@ -18,7 +19,9 @@ export function useImageActionPosition(cardRef: React.RefObject<HTMLDivElement>,
       const left = box.left + (box.width - width) / 2, top = box.top + (box.height - height) / 2;
       const minX = Math.max(0, bounds.left) + 8, maxX = Math.min(window.innerWidth, bounds.right) - controls.width - 8;
       const minY = Math.max(0, bounds.top) + 8, maxY = Math.min(window.innerHeight, bounds.bottom) - controls.height - 8;
-      const rightFits = left + width + 9 <= maxX;
+      // The fixed-size buttons can fill the gap beside a zoomed-out reference.
+      const leftFits = left - controls.width - 9 >= minX;
+      const rightFits = left + width + 9 <= maxX && (!leftFits || SUGGESTION_GAP * scale >= controls.width + 9);
       const targetX = Math.max(minX, Math.min(maxX, rightFits ? left + width + 9 : left - controls.width - 9));
       action.style.left = (targetX - box.left) / scale + 'px';
       action.style.top = (Math.max(minY, Math.min(maxY, top)) - box.top) / scale + 'px';

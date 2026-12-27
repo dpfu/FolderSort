@@ -87,18 +87,22 @@ test('desktop plus previews without saving; acceptance, minus and Undo preserve 
   await page.reload(); await page.getByRole('button', { name: 'Open sorting workspace', exact: true }).click(); await idle(page); expect(await records(page)).toEqual(saved);
 });
 
-test('repeated desktop batches may overlap; they never move earlier cards, and a new card can be dragged away', async ({ page }) => {
-  await seed(page); const view = await camera(page); let previous = await records(page);
+test('repeated desktop samples follow the previous row; they never move earlier cards, and a new card can be dragged away', async ({ page }) => {
+  await seed(page); let view = await camera(page); let previous = await records(page);
   let latest: Awaited<ReturnType<typeof preview>> = [];
   for (let batch = 0; batch < 3; batch++) {
-    latest = await preview(page); expect(await records(page)).toEqual(previous); await accept(page);
+    const prior = latest;
+    latest = await preview(page); expect(await records(page)).toEqual(previous);
+    if (prior.length) expect(latest.map(p => [p.x, p.y])).toEqual(prior.map(p => [p.x, p.y + 228]));
+    view = await camera(page);
+    await accept(page);
     const next = await records(page);
     for (const original of previous.filter(row => row.rootOnBoard)) expect(next.find(row => row.id === original.id)).toEqual(original);
     expect(await camera(page)).toEqual(view); previous = next;
   }
   const staged = previous.filter(row => row.rootOnBoard);
   expect(staged).toHaveLength(9);
-  expect(staged.some((image, i) => staged.slice(0, i).some(other => Math.abs(image.boardX - other.boardX) < 172 && Math.abs(image.boardY - other.boardY) < 172))).toBe(true);
+  expect(staged.some((image, i) => staged.slice(0, i).some(other => Math.abs(image.boardX - other.boardX) < 172 && Math.abs(image.boardY - other.boardY) < 172))).toBe(false);
   const card = page.getByTestId('card-' + latest[0].id), box = (await card.boundingBox())!;
   await card.press('s'); await page.mouse.move(box.x + 80, box.y + 80); await page.mouse.down(); await page.mouse.move(box.x + 100, box.y - 100, { steps: 15 }); await page.mouse.up(); await idle(page);
   await expect.poll(async () => (await records(page)).find(row => row.id === latest[0].id)?.boardY).not.toBe(previous.find(row => row.id === latest[0].id)!.boardY);
@@ -128,4 +132,103 @@ test('reduced motion accepts a preview without a deal animation or camera change
   expect(await page.evaluate(() => (window as any).previewLandings)).toEqual([]);
   await expect(board(page).locator('.card')).toHaveCount(3); expect(await camera(page)).toEqual(view);
   expect(await board(page).locator('.card__surface').evaluateAll(nodes => nodes.every(node => node.getAnimations().length === 0))).toBe(true);
+});
+
+const samplePoints = (page: Page) => previews(page).evaluateAll(nodes => nodes.map(n => {
+  const el = n as HTMLElement;
+  return { id: el.dataset.suggestionPreview!, x: parseInt(el.style.left), y: parseInt(el.style.top) };
+}));
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+test('dragging a sample, skipping an image and continuing follows the placed group through Undo', async ({page}) => {
+  await seed(page);
+  const original = await records(page);
+  await preview(page);
+  const initial = await samplePoints(page);
+  const handle = button(page, 'Move sample');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 15, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 95, box.y + 50, {steps: 8});
+  await page.mouse.up();
+  await handle.press('Shift+ArrowRight');
+  const moved = await samplePoints(page);
+  expect(moved).toEqual(initial.map(p => ({ ...p, x: p.x + 110, y: p.y + 40 })));
+  await previews(page).nth(1).getByRole('checkbox').uncheck();
+  await expect(button(page,'Place 2 here')).toBeEnabled();
+  expect(await records(page)).toEqual(original);
+  await accept(page);
+  const first = await records(page);
+  for (const {id,x,y} of [moved[0], moved[2]]) expect(first.find(row=>row.id === id)).toMatchObject({rootOnBoard:true,boardX:x,boardY:y});
+  expect(first.find(row=>row.id===moved[1].id)?.rootOnBoard).toBe(false);
+  await preview(page);
+  const second = await samplePoints(page);
+  expect(second[0]).toMatchObject({ x:moved[0].x, y:moved[0].y+228 });
+  await accept(page);
+  await button(page,'Undo add images').click(); await idle(page);
+  expect(await records(page)).toEqual(first);
+  await preview(page);
+  expect((await samplePoints(page)).map(p=>[p.x,p.y])).toEqual(second.map(p=>[p.x,p.y]));
+  await page.keyboard.press('Escape');
+  expect(await records(page)).toEqual(first);
+});
+
+test('overlap warns before accepting and a different location starts a new row', async ({page}) => {
+  await seed(page); await preview(page); await accept(page);
+  const before = await records(page);
+  await preview(page);
+  const grip=button(page, 'Move sample');
+  await grip.press('Shift+ArrowUp'); await grip.press('Shift+ArrowUp');
+  await expect(button(page, 'Move below')).toBeVisible();
+  await expect(button(page,'Place 3 here')).toBeDisabled();
+  await button(page, 'Move below').click();
+  await expect(button(page,'Place 3 here')).toBeEnabled();
+  await page.getByTestId('board-root').evaluate(n=>n.scrollBy(900,0));
+  await button(page,'Bring sample here').click();
+  const relocated=await samplePoints(page);
+  for (const slot of await previews(page).all()) await expect(slot).toBeInViewport({ratio:.99});
+  expect(await records(page)).toEqual(before);
+  await accept(page);
+  await preview(page);
+  expect((await samplePoints(page))[0]).toMatchObject({ x:relocated[0].x, y:relocated[0].y+228 });
+});
+
+test('on a phone Follow rows keeps the last two samples visible and yields to manual pan', async ({page}) => {
+  await page.setViewportSize({width:390,height:844}); await seed(page);
+  const start = await camera(page);
+  await preview(page);
+  expect((await camera(page)).transform).not.toEqual(start.transform);
+  await page.keyboard.press('Escape'); await expect.poll(()=>camera(page)).toEqual(start);
+  let last: string[] = [], scale = '';
+  for(let batch=0;batch<6;batch++) {
+    await preview(page);
+    const points=await samplePoints(page);
+    for(const slot of await previews(page).all()) await expect(slot).toBeInViewport({ratio:.99});
+    for(const id of last) await expect(page.getByTestId('card-'+id)).toBeInViewport({ratio:.99});
+    if(batch>1) expect((await camera(page)).transform).toEqual(scale);
+    last=points.map(p=>p.id); scale=(await camera(page)).transform;
+    await accept(page);
+  }
+  const staged=(await records(page)).filter(r=>r.rootOnBoard);
+  expect(new Set(staged.map(r=>[r.boardX,r.boardY].join(','))).size).toBe(18);
+  await preview(page);
+  await page.getByTestId('board-root').evaluate(n=>n.scrollBy(60,0));
+  const navigated=await camera(page);
+  await page.keyboard.press('Escape');
+  await expect(previews(page)).toHaveCount(0);
+  expect(await camera(page)).toEqual(navigated);
+});
+
+test('rotating a tablet keeps the preview reachable at the same board coordinates', async ({page}) => {
+  await page.setViewportSize({width:1024,height:768});
+  await seed(page); await preview(page);
+  await button(page, 'Move sample').press('Shift+ArrowRight');
+  const original = await samplePoints(page);
+  await page.setViewportSize({width:768,height:1024});
+  for (const slot of await previews(page).all()) await expect(slot).toBeInViewport({ratio:.99});
+  await expect(button(page, 'Place 3 here')).toBeEnabled();
+  expect(await samplePoints(page)).toEqual(original);
+  await accept(page);
+  const saved = await records(page);
+  for (const {id,x,y} of original) expect(saved.find(row => row.id === id)).toMatchObject({boardX:x,boardY:y});
 });

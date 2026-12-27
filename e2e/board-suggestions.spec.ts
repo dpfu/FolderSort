@@ -155,6 +155,10 @@ test('a large suggestion group keeps fixed slots on a narrow board and saves all
   await expect(review.locator('[aria-pressed=true]')).toHaveCount(12);
   await review.getByRole('button', { name: 'Add 12 to Staging' }).click();
   await expectCommittedInPlace(page, planned, null); expect((await records(page)).filter(image => image.rootOnBoard !== false)).toHaveLength(13);
+  await expect.poll(() => board(page).locator('.card').evaluateAll(cards => cards.filter(card => {
+    const rect = card.getBoundingClientRect();
+    return card.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  }).length)).toBe(13);
   await page.getByRole('button', { name: 'Undo add images', exact: true }).click(); await idle(page); expect(await records(page)).toEqual(before);
 });
 
@@ -177,14 +181,16 @@ test('moving the reference or adding a random batch discards the suggestion draf
 
 test('quantity, batch dragging, cancellation and consecutive additions keep a predictable anchor', async ({ page }) => {
   await seed(page, 80, 32); const before = await records(page); await openColor(page);
-  const camera = await page.getByTestId('board-canvas').boundingBox();
   const first = await draft(page);
   await controls(page).getByRole('combobox', { name: 'Number of suggestions' }).selectOption('1');
   await expect(previews(page)).toHaveCount(1); expect((await draft(page))[0]).toEqual(first[0]);
   await controls(page).getByRole('combobox', { name: 'Number of suggestions' }).selectOption('5');
   await expect(previews(page)).toHaveCount(5);
-  expect((await draft(page)).slice(0, 3)).toEqual(first);
+  const enlarged = await draft(page);
+  expect(enlarged.slice(0, 3).map(({ id, x, y }) => [id, x, y])).toEqual(first.map(({ id, x, y }) => [id, x, y]));
+  for (const cell of await previews(page).all()) await expect(cell).toBeInViewport({ ratio: .99 });
   await controls(page).getByRole('combobox', { name: 'Number of suggestions' }).selectOption('3'); await expect(previews(page)).toHaveCount(3); await draft(page);
+  const camera = await page.getByTestId('board-canvas').boundingBox();
   const handle = controls(page).getByRole('button', { name: 'Move suggestions', exact: true }), box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 54, box.y + box.height / 2 - 30, { steps: 8 }); await page.mouse.up();

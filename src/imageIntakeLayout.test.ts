@@ -13,9 +13,9 @@ it('keeps related-preview slots fixed when quantity grows, even beyond the viewp
 it('continues below accepted positions and skips batches that Undo removed', () => {
   const reference = { x: 80, y: 100 }, first = placeAnchoredBatch(['a', 'b', 'c'], { x: 400, y: 160 });
   const second = placeAnchoredBatch(['d'], { x: 500, y: 500 });
-  expect(nextSuggestionOrigin(reference, [first, second], move => move.id !== 'd')).toEqual({ x: 400, y: 356 });
-  expect(nextSuggestionOrigin(reference, [first, second], () => true)).toEqual({ x: 500, y: 696 });
-  expect(nextSuggestionOrigin(reference, [first, second], () => false)).toEqual({ x: 316, y: 100 });
+  expect(nextSuggestionOrigin(reference, first)).toEqual({ x: 400, y: 356 });
+  expect(nextSuggestionOrigin(reference, second)).toEqual({ x: 500, y: 696 });
+  expect(nextSuggestionOrigin(reference, [])).toEqual({ x: 316, y: 100 });
 });
 
 it('keeps a small group beside its reference with integer positions ready to save', () => {

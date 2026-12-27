@@ -1149,10 +1149,19 @@ test('touch suggestions use automatic CLIP preparation and preview exact additio
     expect(await page.evaluate(() => (window as unknown as { clipCounts: { models: number } }).clipCounts.models)).toBe(1);
     const planned = await board.locator('[data-suggestion-preview]').evaluateAll(nodes => nodes.map(node => ({ id: (node as HTMLElement).dataset.suggestionPreview!, x: parseInt((node as HTMLElement).style.left), y: parseInt((node as HTMLElement).style.top) })));
     expect(planned).toHaveLength(3);
-    await preview.getByRole('button', { name: 'Review 3', exact: true }).tap();
-    const review = page.getByRole('dialog', { name: 'Review images' });
-    await expect(review.locator('[aria-pressed=true]')).toHaveCount(3);
-    await review.getByRole('button', { name: 'Add 3 to References', exact: true }).tap();
+    const reviewButton = preview.getByRole('button', { name: 'Review 3', exact: true });
+    if (await reviewButton.isVisible()) {
+      await reviewButton.tap();
+      const review = page.getByRole('dialog', { name: 'Review images' });
+      await expect(review.locator('[aria-pressed=true]')).toHaveCount(3);
+      await review.getByRole('button', { name: 'Add 3 to References', exact: true }).tap();
+    } else {
+      for (const cell of await board.locator('[data-suggestion-preview]').all()) {
+        await expect(cell).toBeInViewport({ ratio: .99 });
+        await cell.getByRole('checkbox').tap({ trial: true });
+      }
+      await preview.getByRole('button', { name: 'Add 3', exact: true }).tap();
+    }
     await expect.poll(async () => {
       const db = await page.evaluate(async () => {
         const db = await new Promise<IDBDatabase>(resolve => { const r = indexedDB.open('sortboard-image-library-minimal', 2); r.onsuccess = () => resolve(r.result); });

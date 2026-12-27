@@ -138,6 +138,7 @@ export default function SortingWorkspace({
   const [intakeHost, setIntakeHost] = React.useState<HTMLDivElement | null>(null);
   const [collection, setCollection] = React.useState<CollectionView>();
   const [randomDraft, setRandomDraft] = React.useState<{ ids: string[]; serial: number } | null>(null);
+  const sampleHistory = React.useRef<BoardMove[][]>([]);
   const randomSerial = React.useRef(0);
   const navigationSceneRef = React.useRef<HTMLDivElement>(null);
   const navigationMotion = useStashNavigationMotion(boardPaneRef, navigationSceneRef, workspaceRef);
@@ -737,6 +738,7 @@ export default function SortingWorkspace({
     })) return { status: 'unchanged' };
     const edit = onPlaceOnBoard(moves);
     if (edit.status !== 'accepted') return edit;
+    sampleHistory.current.push(moves);
     framedFolders.add('root'); intake.settle(moves); raiseIncoming(moves.map(move => move.id));
     clearFolders(); setSelectedIds(new Set(moves.map(move => move.id))); setSelectedId(moves.at(-1)!.id);
     setAnalysisNotice(`Added ${moves.length} ${moves.length === 1 ? 'image' : 'images'} to Staging.`);
@@ -986,7 +988,9 @@ export default function SortingWorkspace({
     contextMenu.open(event, { label: scopeId === null ? 'Staging actions' : 'Board actions', actions });
   };
   const viewPreview = (id: string) => { const image = imageById.get(id); if (image) onOpenImage(image, { ids: [id], parentId: scopeId }); };
-  const previewPlacement = { onPlaceInto: placePreviewInto, onViewPreview: viewPreview,
+  const previewPlacement = {
+    onFrame: (view: { x: number; y: number; zoom: number }) => { setZoom(view.zoom); setCameraCenter({ x: view.x, y: view.y }); },
+    onPlaceInto: placePreviewInto, onViewPreview: viewPreview,
     onMovePreview: (id: string, place: (destination: string | null) => Promise<boolean>) => setPreviewMove({ id, place }) };
   const examples = !hasFolders && !dragging && !browserPanel.expanded && selectedImages.every(image => imageOnScopeBoard(image, scopeId))
     ? selectedImages.map(image => image.id) : [];
@@ -1107,7 +1111,7 @@ export default function SortingWorkspace({
       <div className="staging-intake-host" ref={setIntakeHost} />
       {randomDraft && scopeId === null && <RandomImageAdd {...previewPlacement} key={randomDraft.serial} candidateIds={randomDraft.ids} count={rootIntake.count}
         board={boardRef} pane={boardPaneRef} zoom={zoom} host={intakeHost} images={imageById} thumbnails={thumbnails} urls={objectUrls}
-        positions={suggestionPositions} groupLayoutKey={categoryLayout.groups.map(group => `${group.id}:${group.x}:${group.y}`).join('|')}
+        positions={suggestionPositions} history={sampleHistory.current} groups={categoryLayout.groups} groupLayoutKey={categoryLayout.groups.map(group => `${group.id}:${group.x}:${group.y}`).join('|')}
         disabled={busy || saving || !!dragging} onCount={rootIntake.setCount} onAccept={acceptRandomPreview} onClose={closeRandomDraft} onPlace={placePreview} onHover={previewHover} />}
     </div>
 

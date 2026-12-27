@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 / Unreleased
+
+- Follow rows keeps each random sample together below the previous batch. Drag the sample handle or use the arrow keys. Move the preview before confirming if it overlaps an image or folder.
+- Pan and choose **Bring sample here** to work in a different area. The new placement becomes the starting point for the next sample.
+- The camera follows the latest preview and its nearby reference or preceding batch. It can zoom out to make room and reframes the open preview when the window changes size. Cancel restores the prior view unless the researcher took over navigation.
+- Browser storage, projects, backups, exports and similarity ranking retain their 0.4.0 formats and behavior.
+
 ## 0.4.0 / 26 December 2026
 
 - Start from a random sample, pick an example or browse the whole collection. Use **Add images** on Staging to switch later. The first random batch now opens a preview before adding.

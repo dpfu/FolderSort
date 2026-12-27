@@ -145,7 +145,7 @@ export async function startSample(page: Page, count: number) {
 }
 
 export async function commitDraft(page: Page, preview: Locator) {
-  await preview.getByRole('button', { name: /^(Add|Review) \d+$/ }).click();
+  await preview.getByRole('button', { name: /^((Add|Review) \d+|Place \d+ here)$/ }).click();
   const review = page.getByRole('dialog', { name: 'Review images', exact: true });
   if (await review.isVisible()) await review.getByRole('button', { name: /^Add \d+ to / }).click();
 }

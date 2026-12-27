@@ -35,3 +35,11 @@
 .staging-intake__menu .action-menu__panel button { text-align:left; color:var(--text); background:transparent; border:0; font:14px system-ui; padding:10px; cursor:pointer }
 .staging-intake__menu .action-menu__panel button:hover { background:#ffffff12 }
 .staging-intake__menu .action-menu__panel button:disabled { opacity:.55 }
+
+.sample-grip{position:absolute;z-index:9;display:flex;align-items:center;gap:4px;padding:6px 11px 6px 7px;min-height:34px;border-radius:20px;border:1px solid #7ba18c;background:#183025;color:var(--text);box-shadow:0 3px 12px #0004;touch-action:none;cursor:grab;font:600 12px system-ui}
+.sample-grip:hover,.sample-grip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sample-grip:active{cursor:grabbing}
+.sample-overlap{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--raised);border:1px solid #edc17d;border-radius:10px;padding:6px 10px;display:flex;align-items:center;gap:8px;font:13px system-ui;width:max-content;max-width:100%;margin:0}
+.sample-overlap button{white-space:nowrap;padding:5px 8px}
+@media (pointer:coarse){.sample-grip{min-height:42px}}
+@media(max-width:480px){.staging-preview{right:20px;gap:2px;padding:4px}.staging-preview .staging-preview__accept{padding:0 7px}.staging-preview .staging-preview__icon{width:36px;min-width:36px}.staging-preview .staging-preview__accept svg{display:none}}

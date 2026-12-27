@@ -2,7 +2,9 @@ import type { BoardEdit } from './boardEdit';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import PreviewAccept from './PreviewAccept';
-import { draftColumns, previewBounds, revealDraft } from './previewView';
+import { previousRow, translateSlots } from './followRows';
+import { useFollowRows, type PreviewCamera } from './useFollowRows';
+import { draftColumns, previewBounds } from './previewView';
 import { GripVertical, Plus, X } from 'lucide-react';
 import { useStableCallback } from './useStableCallback';
 import { usePreviewSession } from './usePreviewSession';
@@ -23,7 +25,7 @@ export type SimilarityMethod = 'clip' | 'color';
 type Point = { x: number; y: number };
 type Draft = { batch: PreviewBatch<SimilarMatch>; cohort?: string; origin?: Point; movement?: { pointerId: number; point: Point; origin: Point } };
 const emptyDraft = (): Draft => ({ batch: emptyPreviewBatch() });
-type Props = PreviewPlacementActions & {
+type Props = PreviewPlacementActions & PreviewCamera & {
   openRequest?: number; onOpenRequestHandled?: () => void;
   examples: string[]; destination: string; scopeId: string | null;
   count: number; onCount: (count: number) => void;
@@ -31,8 +33,7 @@ type Props = PreviewPlacementActions & {
   thumbnailCache: ImageThumbnailCache;
   clipEnabled: boolean; contentRevision: number;
   method: SimilarityMethod; disabled: boolean; images: Map<string, LibraryImage>; urls: Map<string, string>;
-  board: React.RefObject<HTMLDivElement>; pane: React.RefObject<HTMLDivElement>;
-  positions: ReadonlyMap<string, Point>; groups: BoardBounds[]; zoom: number;
+  positions: ReadonlyMap<string, Point>; groups: BoardBounds[];
   portal: HTMLElement | null; onPreview: (method: SimilarityMethod, count: number) => Promise<SimilarMatch[]>;
   onAdd: (matches: SimilarMatch[], moves: BoardMove[]) => Promise<BoardEdit>;
   onMethod: (method: SimilarityMethod) => void; onThumbnails: (ids: string[]) => void;
@@ -73,16 +74,11 @@ export default function SimilarImageAdd(props: Props) {
   React.useLayoutEffect(() => { setCanvasHost(board.current?.querySelector<HTMLElement>('[data-testid="board-canvas"]') || null); }, [board]);
   React.useEffect(() => () => { latest.current.onThumbnails([]); }, []);
   const columns = React.useRef(3);
-  const camera = React.useRef<{ x: number; y: number; zoom: number; left?: number; top?: number }>();
+  const camera = useFollowRows(props, visibleMoves, () => (panel.current?.offsetHeight ?? 0) + 20);
   const toggle = (id: string) => session.update(draft => ({ ...draft, batch: togglePreview(draft.batch, id) }));
   const close = useStableCallback((restoreFocus = false) => {
     if (session.accepting) return;
-    const accepted = session.accepted;
-    const view = camera.current, node = board.current;
-    if (!accepted && view && node && view.zoom === zoom && node.scrollLeft === view.left && node.scrollTop === view.top) {
-      node.scrollTo(view.x, view.y);
-    }
-    camera.current = undefined;
+    camera.finish(session.accepted);
     if (!session.close(emptyDraft())) return;
     latest.current.onThumbnails([]);
     if (restoreFocus) requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
@@ -123,14 +119,11 @@ export default function SimilarImageAdd(props: Props) {
     const references = props.examples.flatMap(id => positions.get(id) || []);
     if (!references.length) return;
     const reference = references.reduce((right, point) => point.x > right.x ? point : right);
-    const origin = nextSuggestionOrigin(reference, batches.get(batchKey) || [], move => {
-      const image = images.get(move.id);
-      return !!image && imageOnScopeBoard(image, scopeId) && image.boardX === move.x && image.boardY === move.y;
-    });
+    const previous = previousRow(batches.get(batchKey) || [], positions);
+    const origin = nextSuggestionOrigin(reference, previous);
     columns.current = draftColumns(pane.current ? previewBounds(pane.current).width : 0, zoom);
     if (!session.show({ ...emptyDraft(), origin })) return;
-    const node = board.current;
-    if (node) camera.current = { x: node.scrollLeft, y: node.scrollTop, zoom };
+    camera.begin(previous.length ? previous : [reference]);
     dockOffset.current = { x: 0, y: 0 }; setDraftAnnouncement(''); void load(method, count);
     if (focusControls) requestAnimationFrame(() => panel.current?.querySelector('select')?.focus({ preventScroll: true }));
   };
@@ -185,7 +178,7 @@ export default function SimilarImageAdd(props: Props) {
       if (event.key === 'Escape' && !(event.target instanceof Element && event.target.closest('[data-context-menu], dialog')) && !session.accepting) { event.preventDefault(); event.stopPropagation(); close(true); }
     };
     const outsideBoard = (event: PointerEvent) => {
-      if (event.target instanceof Node && !pane.current?.contains(event.target) && !panel.current?.contains(event.target) && !(event.target instanceof Element && event.target.closest('.undo-control, [data-context-menu], dialog')) && !session.accepting) close();
+      if (event.target instanceof Node && !pane.current?.contains(event.target) && !panel.current?.contains(event.target) && !(event.target instanceof Element && event.target.closest('.undo-control, .workspace-view-controls, .workspace-actions, [data-context-menu], dialog')) && !session.accepting) close();
     };
     document.addEventListener('keydown', escape, true); document.addEventListener('pointerdown', outsideBoard, true);
     return () => { document.removeEventListener('keydown', escape, true); document.removeEventListener('pointerdown', outsideBoard, true); };
@@ -206,14 +199,6 @@ export default function SimilarImageAdd(props: Props) {
       control.style.left = Math.max(bounds.left + 8, Math.min(bounds.right - control.offsetWidth - 8, left)) + 'px';
       control.style.top = Math.max(bounds.top + 8, Math.min(limit - control.offsetHeight, top - control.offsetHeight - 12)) + 'px';
     };
-    const view = camera.current, node = board.current;
-    if (view && node && view.left === undefined && !loading && visibleMoves.length && pane.current && panel.current) {
-      if (node.scrollLeft === view.x && node.scrollTop === view.y && zoom === view.zoom) {
-        revealDraft(node, pane.current, panel.current, visibleMoves, zoom);
-        view.left = node.scrollLeft;
-        view.top = node.scrollTop;
-      } else camera.current = undefined;
-    }
     place(); const observer = new ResizeObserver(place);
     if (panel.current) observer.observe(panel.current); if (pane.current) observer.observe(pane.current);
     const frame = previews.current?.querySelector('.board-preview-frame'); if (frame) observer.observe(frame);
@@ -223,11 +208,14 @@ export default function SimilarImageAdd(props: Props) {
     return () => { observer.disconnect(); watcher.disconnect(); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
   }, [open, moves, zoom, notice, loading]);
 
+  React.useLayoutEffect(() => {
+    if (open && !loading && panel.current && visibleMoves.length) camera.follow(visibleMoves);
+  }, [open, loading, state.data.batch.slots.length]);
+
   const moveDraft = (point: Point) => {
-    const origin = { x: Math.max(0, point.x), y: Math.max(0, point.y) };
     session.update(draft => {
-      const points = placeAnchoredBatch(draft.batch.slots.map((_, i) => String(i)), origin, columns.current);
-      return { ...draft, origin, batch: { ...draft.batch, slots: draft.batch.slots.map((slot, index) => ({ ...slot, x: points[index].x, y: points[index].y })) } };
+      const slots = translateSlots(draft.batch.slots, point);
+      return { ...draft, origin: { x: slots[0].x, y: slots[0].y }, batch: { ...draft.batch, slots } };
     });
   };
   const pointerPoint = (event: React.PointerEvent): Point | undefined => {

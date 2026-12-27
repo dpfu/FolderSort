@@ -1,21 +1,20 @@
+import { translateSlots } from './followRows';
 import type { BoardMove } from './useImageIntake';
 
 export type IntakeView = { x: number; y: number; width: number; height: number };
+export const SUGGESTION_GAP = 64;
 export const PREVIEW_FRAME_PADDING = 6;
 const SIZE = 172, GAP = 12;
 
 /** Related drafts have stable slots, independent of quantity, occupancy or camera. */
 export function placeAnchoredBatch(ids: string[], origin: { x: number; y: number }, columns = 3): BoardMove[] {
-  return ids.map((id, index) => ({ id, x: Math.round(origin.x + index % columns * (SIZE + GAP)),
-    y: Math.round(origin.y + Math.floor(index / columns) * (SIZE + GAP)) }));
+  return translateSlots(ids.map((id, index) => ({ id, x: index % columns * (SIZE + GAP),
+    y: Math.floor(index / columns) * (SIZE + GAP) })), origin);
 }
 
-/** Session-only placement history. Undone/removed batches no longer advance it. */
-export function nextSuggestionOrigin(reference: { x: number; y: number }, batches: BoardMove[][],
-  stillPlaced: (move: BoardMove) => boolean): { x: number; y: number } {
-  const last = [...batches].reverse().find(batch => batch.some(stillPlaced));
-  return last ? { x: Math.min(...last.map(move => move.x)), y: Math.max(...last.map(move => move.y)) + SIZE + 24 }
-    : { x: reference.x + SIZE + 64, y: reference.y };
+export function nextSuggestionOrigin(reference: { x: number; y: number }, last: { x: number; y: number }[]) {
+  return last.length ? { x: Math.min(...last.map(move => move.x)), y: Math.max(...last.map(move => move.y)) + SIZE + 24 }
+    : { x: reference.x + SIZE + SUGGESTION_GAP, y: reference.y };
 }
 
 /** Lay out only incoming images in the current view. Occupancy deliberately
